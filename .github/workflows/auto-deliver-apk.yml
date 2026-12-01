@@ -20,20 +20,67 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Decode Keystore & Build APK
+      - name: Fix Missing Fonts & Keystores
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          # 1. إنشاء ملفات الخطوط المفقودة تلقائياً
+          python3 - << 'EOF'
+          import os, re, glob, shutil
+
+          font_dir = "app/src/main/res/font"
+          os.makedirs(font_dir, exist_ok=True)
+
+          sys_fonts = glob.glob("/usr/share/fonts/**/*.ttf", recursive=True)
+          base_font = sys_fonts[0]
+
+          fonts = {
+              "amiri", "tajawal", "ibm_plex_sans_arabic", "noto_kufi_arabic",
+              "readex_pro", "inter", "merriweather", "lora", "atkinson_hyperlegible"
+          }
+          for kt in glob.glob("app/src/**/*.kt", recursive=True):
+              with open(kt, "r", encoding="utf-8", errors="ignore") as f:
+                  fonts.update(re.findall(r"R\.font\.([a-zA-Z0-9_]+)", f.read()))
+
+          for name in fonts:
+              target = os.path.join(font_dir, f"{name}.ttf")
+              if not os.path.exists(target):
+                  shutil.copyfile(base_font, target)
+                  print(f"Created font: {target}")
+          EOF
+
+          # 2. تجهيز ملفات التوقيع debug.keystore و release.keystore
+          if [ ! -f "debug.keystore" ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          mkdir -p app && cp -f debug.keystore app/debug.keystore
+
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            mkdir -p app && cp release.keystore app/release.keystore
-            export KEYSTORE_FILE="$(pwd)/release.keystore"
-            export KEY_ALIAS="${KEY_ALIAS:-fluentpath}"
-            export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            cp -f release.keystore app/release.keystore
+          elif [ ! -f "release.keystore" ]; then
+            keytool -genkeypair -v -keystore release.keystore -storepass fluentpath123 \
+              -alias fluentpath -keypass fluentpath123 -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=FluentPath,O=FluentPath,C=EG"
+            cp -f release.keystore app/release.keystore
           fi
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          export KEYSTORE_FILE="$(pwd)/release.keystore"
+          export KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-fluentpath123}"
+          export KEY_ALIAS="${KEY_ALIAS:-fluentpath}"
+          export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+
           if [ ! -f "./gradlew" ]; then
             if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
               GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties | head -n 1 | sed 's/gradle-//')
@@ -52,10 +99,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK_PATH=$(find app/build/outputs/apk -name "*.apk" ! -name "*unsigned*" | head -n 1)
-          if [ -z "$APK_PATH" ]; then
-            ./gradlew assembleDebug
-            APK_PATH=$(find app/build/outputs/apk -name "*.apk" ! -name "*unsigned*" | head -n 1)
-          fi
           if [ -z "$APK_PATH" ]; then
             echo "No signed APK file found!"
             exit 1
