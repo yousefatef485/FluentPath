@@ -34,6 +34,14 @@ jobs:
             export KEY_ALIAS="${KEY_ALIAS:-fluentpath}"
             export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           fi
+          if [ ! -f "./gradlew" ]; then
+            if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
+              GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties | head -n 1 | sed 's/gradle-//')
+              gradle wrapper --gradle-version "${GRADLE_VER:-8.7}"
+            else
+              gradle wrapper
+            fi
+          fi
           chmod +x gradlew
           ./gradlew assembleRelease || ./gradlew assembleDebug
 
@@ -43,9 +51,13 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          APK_PATH=$(find app/build/outputs/apk -name "*.apk" ! -name "*unsigned*" | head -n 1)
           if [ -z "$APK_PATH" ]; then
-            echo "No APK file found!"
+            ./gradlew assembleDebug
+            APK_PATH=$(find app/build/outputs/apk -name "*.apk" ! -name "*unsigned*" | head -n 1)
+          fi
+          if [ -z "$APK_PATH" ]; then
+            echo "No signed APK file found!"
             exit 1
           fi
           cp "$APK_PATH" FluentPath.apk
