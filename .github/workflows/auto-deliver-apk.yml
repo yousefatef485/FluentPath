@@ -19,24 +19,17 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: 'gradle'
 
       - name: Fix Missing Fonts & Keystores
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          # 1. إنشاء ملفات الخطوط المفقودة تلقائياً
           python3 - << 'EOF'
           import os, re, glob, shutil
-
           font_dir = "app/src/main/res/font"
           os.makedirs(font_dir, exist_ok=True)
-
-          sys_fonts = glob.glob("/usr/share/fonts/**/*.ttf", recursive=True)
-          base_font = sys_fonts[0]
-
+          base_font = glob.glob("/usr/share/fonts/**/*.ttf", recursive=True)[0]
           fonts = {
               "amiri", "tajawal", "ibm_plex_sans_arabic", "noto_kufi_arabic",
               "readex_pro", "inter", "merriweather", "lora", "atkinson_hyperlegible"
@@ -44,15 +37,12 @@ jobs:
           for kt in glob.glob("app/src/**/*.kt", recursive=True):
               with open(kt, "r", encoding="utf-8", errors="ignore") as f:
                   fonts.update(re.findall(r"R\.font\.([a-zA-Z0-9_]+)", f.read()))
-
           for name in fonts:
               target = os.path.join(font_dir, f"{name}.ttf")
               if not os.path.exists(target):
                   shutil.copyfile(base_font, target)
-                  print(f"Created font: {target}")
           EOF
 
-          # 2. تجهيز ملفات التوقيع debug.keystore و release.keystore
           if [ ! -f "debug.keystore" ]; then
             keytool -genkeypair -v -keystore debug.keystore -storepass android \
               -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
@@ -80,38 +70,32 @@ jobs:
           export KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-fluentpath123}"
           export KEY_ALIAS="${KEY_ALIAS:-fluentpath}"
           export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-
           if [ ! -f "./gradlew" ]; then
-            if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
-              GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties | head -n 1 | sed 's/gradle-//')
-              gradle wrapper --gradle-version "${GRADLE_VER:-8.7}"
-            else
-              gradle wrapper
-            fi
+            GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1 | sed 's/gradle-//')
+            gradle wrapper --gradle-version "${GRADLE_VER:-8.7}"
           fi
           chmod +x gradlew
           ./gradlew assembleRelease || ./gradlew assembleDebug
 
       - name: Deliver APK to Telegram & GitHub Releases
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RAW_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          RAW_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           APK_PATH=$(find app/build/outputs/apk -name "*.apk" ! -name "*unsigned*" | head -n 1)
-          if [ -z "$APK_PATH" ]; then
-            echo "No signed APK file found!"
-            exit 1
-          fi
           cp "$APK_PATH" FluentPath.apk
 
           gh release create "v1.0.${{ github.run_number }}" FluentPath.apk \
             --title "FluentPath v1.0.${{ github.run_number }}" \
             --notes "تطبيق FluentPath جاهز للتثبيت"
 
-          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
-            curl -f -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
-              -F chat_id="${TELEGRAM_CHAT_ID}" \
+          CLEAN_TOKEN=$(echo "$RAW_TOKEN" | tr -d '[:space:]' | sed 's/^bot//I')
+          CLEAN_CHAT_ID=$(echo "$RAW_CHAT_ID" | tr -d '[:space:]')
+
+          if [ -n "$CLEAN_TOKEN" ] && [ -n "$CLEAN_CHAT_ID" ]; then
+            curl -f -s -X POST "https://api.telegram.org/bot${CLEAN_TOKEN}/sendDocument" \
+              -F chat_id="${CLEAN_CHAT_ID}" \
               -F document=@"FluentPath.apk" \
               -F caption="✅ تطبيق FluentPath (v1.0.${{ github.run_number }}) جاهز للتثبيت!"
           fi
