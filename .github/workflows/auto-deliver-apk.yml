@@ -33,9 +33,13 @@ jobs:
             echo "# FluentPath environment configuration" > .env.example
           fi
 
-          KS_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
-          K_ALIAS="${KEY_ALIAS:-upload}"
-          K_PASS="${KEY_PASSWORD:-$KS_PASS}"
+          RAW_STORE_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
+          RAW_KEY_ALIAS="${KEY_ALIAS:-upload}"
+          RAW_KEY_PASS="${KEY_PASSWORD:-$RAW_STORE_PASS}"
+
+          CLEAN_STORE_PASS=$(printf '%s' "$RAW_STORE_PASS" | tr -d '\r\n')
+          CLEAN_KEY_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
+          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASS" | tr -d '\r\n')
 
           if [ ! -f "debug.keystore" ]; then
             keytool -genkeypair -v -keystore debug.keystore -storepass android \
@@ -45,22 +49,36 @@ jobs:
           mkdir -p app && cp -f debug.keystore app/debug.keystore
 
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            echo "✅ Decoded release.keystore from KEYSTORE_BASE64 secret."
-          elif [ ! -f "release.keystore" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > app/release.keystore
+            echo "✅ Decoded app/release.keystore cleanly from KEYSTORE_BASE64 secret."
+          elif [ ! -f "app/release.keystore" ]; then
             echo "⚠️ KEYSTORE_BASE64 secret not set — generating temporary upload keystore."
-            keytool -genkeypair -v -keystore release.keystore -storepass "$KS_PASS" \
-              -alias "$K_ALIAS" -keypass "$K_PASS" -keyalg RSA -keysize 2048 \
+            keytool -genkeypair -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" \
+              -alias "$CLEAN_KEY_ALIAS" -keypass "$CLEAN_KEY_PASS" -keyalg RSA -keysize 2048 \
               -validity 10000 -dname "CN=FluentPath,O=FluentPath,C=EG"
           fi
-          cp -f release.keystore app/release.keystore
-          cp -f release.keystore my-upload-key.jks
+          cp -f app/release.keystore release.keystore
+          cp -f app/release.keystore my-upload-key.jks
+
+          echo "🔍 Verifying app/release.keystore password & alias..."
+          if [ "$CLEAN_KEY_PASS" != "$CLEAN_STORE_PASS" ]; then
+            echo "ℹ️ Detected distinct KEYSTORE_PASSWORD and KEY_PASSWORD values."
+          fi
+          if ! keytool -list -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" -alias "$CLEAN_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "❌ Error: keytool verification failed for app/release.keystore (alias='$CLEAN_KEY_ALIAS')."
+            echo "   Please check that KEYSTORE_PASSWORD/STORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS, and KEYSTORE_BASE64 match."
+            if [ "$CLEAN_KEY_PASS" != "$CLEAN_STORE_PASS" ]; then
+              echo "   Note: KEY_PASSWORD differs from KEYSTORE_PASSWORD — verify both secrets are exact."
+            fi
+            exit 1
+          fi
+          echo "✅ Verified alias '$CLEAN_KEY_ALIAS' in app/release.keystore."
 
           echo "============================================================"
           echo "🔑 SIGNING FINGERPRINTS FOR FIREBASE CONSOLE (Google Sign-In)"
           echo "============================================================"
-          keytool -list -v -keystore release.keystore -storepass "$KS_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || \
-          keytool -list -v -keystore release.keystore -storepass "$KS_PASS" || true
+          keytool -list -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || \
+          keytool -list -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" || true
           echo "============================================================"
 
       - name: Build, Zipalign & Sign Release APK (+ Optional AAB)
@@ -72,13 +90,17 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
-          KS_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
-          K_ALIAS="${KEY_ALIAS:-upload}"
-          K_PASS="${KEY_PASSWORD:-$KS_PASS}"
+          RAW_STORE_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
+          RAW_KEY_ALIAS="${KEY_ALIAS:-upload}"
+          RAW_KEY_PASS="${KEY_PASSWORD:-$RAW_STORE_PASS}"
 
-          export KEYSTORE_PATH="$(pwd)/release.keystore"
-          export STORE_PASSWORD="$KS_PASS"
-          export KEY_PASSWORD="$K_PASS"
+          CLEAN_STORE_PASS=$(printf '%s' "$RAW_STORE_PASS" | tr -d '\r\n')
+          CLEAN_KEY_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
+          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASS" | tr -d '\r\n')
+
+          export STORE_PASSWORD="$CLEAN_STORE_PASS"
+          export KEY_ALIAS="$CLEAN_KEY_ALIAS"
+          export KEY_PASSWORD="$CLEAN_KEY_PASS"
 
           if [ ! -f "./gradlew" ]; then
             GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1 | sed 's/gradle-//')
@@ -107,10 +129,10 @@ jobs:
           BUILD_TOOLS=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           "$BUILD_TOOLS/zipalign" -p -f -v 4 "$RAW_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
-            --ks release.keystore \
-            --ks-pass "pass:${KS_PASS}" \
-            --ks-key-alias "${K_ALIAS}" \
-            --key-pass "pass:${K_PASS}" \
+            --ks app/release.keystore \
+            --ks-pass "pass:${CLEAN_STORE_PASS}" \
+            --ks-key-alias "${CLEAN_KEY_ALIAS}" \
+            --key-pass "pass:${CLEAN_KEY_PASS}" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \

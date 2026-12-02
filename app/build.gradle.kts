@@ -36,11 +36,11 @@ android {
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      val keystorePath = System.getenv("KEYSTORE_PATH")?.trim()?.takeIf { it.isNotEmpty() }
+      storeFile = file(keystorePath ?: "release.keystore")
+      storePassword = (System.getenv("STORE_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD"))?.trim()
+      keyAlias = System.getenv("KEY_ALIAS")?.trim()?.takeIf { it.isNotEmpty() } ?: "upload"
+      keyPassword = (System.getenv("KEY_PASSWORD") ?: System.getenv("STORE_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD"))?.trim()
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
