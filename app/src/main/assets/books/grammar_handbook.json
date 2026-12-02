@@ -1,0 +1,77 @@
+{
+  "id": "grammar_handbook",
+  "title": "English Grammar Handbook",
+  "arabicTitle": "مرجع القواعد الشامل",
+  "description": "Concise bilingual grammar chapters with quick-reference tables and self-check quizzes.",
+  "chapters": [
+    {
+      "number": 1,
+      "level": "A1",
+      "title": "Present Simple vs. Present Continuous",
+      "arabicTitle": "المضارع البسيط والمضارع المستمر",
+      "summary": "Use the Present Simple for routines, schedules, and permanent facts. Use the Present Continuous (am/is/are + verb-ing) for actions happening right now or temporary situations this week.",
+      "arabicExplanation": "نستخدم المضارع البسيط للعادات والحقائق الثابتة والمواعيد، بينما نستخدم المضارع المستمر للأحداث التي تقع في لحظة الكلام أو الخطط المؤقتة.",
+      "tableHeaders": ["Tense", "Structure", "Signal Words", "Example"],
+      "tableRows": [
+        ["Present Simple", "V / V+s", "always, usually, daily", "She reads two pages every night."],
+        ["Present Continuous", "am/is/are + V-ing", "now, right now, today", "She is reading Chapter One right now."]
+      ],
+      "quizQuestion": "Listen! Someone ___ at the front door right now.",
+      "quizOptions": ["knocks", "is knocking", "knocked", "has knocked"],
+      "quizAnswerIndex": 1,
+      "quizArabicTip": "وجود كلمة Listen و right now يدل على حدث يقع الآن، لذا نستخدم المضارع المستمر is knocking."
+    },
+    {
+      "number": 2,
+      "level": "B1",
+      "title": "Modal Verbs for Advice, Obligation & Possibility",
+      "arabicTitle": "الأفعال الناقصة للنصيحة والإلزام والاحتمال",
+      "summary": "English modal verbs (should, must, have to, might, could) never take -s and are followed directly by the base verb without 'to' (except 'have to').",
+      "arabicExplanation": "الأفعال الناقصة تُعبّر عن موقف المتحدث من النصيحة (should) أو الإلزام القوي (must) أو الاحتمال (might/could)، ويتبعها المصدر دائماً.",
+      "tableHeaders": ["Modal", "Meaning", "Arabic", "Example"],
+      "tableRows": [
+        ["should", "Advice", "ينبغي / يُنصح", "You should review due flashcards daily."],
+        ["must", "Strong rule / certainty", "يجب حتماً / بالتأكيد", "All visitors must wear safety helmets."],
+        ["might", "Possibility", "ربما", "It might rain later this afternoon."]
+      ],
+      "quizQuestion": "You look tired. You ___ take a short rest before studying again.",
+      "quizOptions": ["must to", "should", "can to", "mighted"],
+      "quizAnswerIndex": 1,
+      "quizArabicTip": "للنصيحة اللطيفة نستخدم should متبوعة بالفعل في المصدر مباشرة بدون to."
+    },
+    {
+      "number": 3,
+      "level": "B2",
+      "title": "Relative Clauses: Defining vs. Non-Defining",
+      "arabicTitle": "جمل الوصل المحددة وغير المحددة",
+      "summary": "Defining relative clauses give essential information with no commas (who, which, that). Non-defining clauses add extra information inside commas and never use 'that'.",
+      "arabicExplanation": "جملة الوصل المحددة ضرورية لتوضيح الاسم ولا تُفصل بفواصل، أما غير المحددة فتضيف معلومة إضافية بين فاصلتين ولا يُستخدم فيها that.",
+      "tableHeaders": ["Type", "Commas?", "Pronouns", "Example"],
+      "tableRows": [
+        ["Defining", "No commas", "who, which, that", "The book that explains seismic waves is open."],
+        ["Non-Defining", "With commas", "who, which (no that)", "Alexandria, which overlooks the Mediterranean, is historic."]
+      ],
+      "quizQuestion": "Mount Sinai, ___ attracts thousands of travelers, rises above the desert.",
+      "quizOptions": ["that", "which", "who", "what"],
+      "quizAnswerIndex": 1,
+      "quizArabicTip": "لوجود فاصلتين (جملة غير محددة لغير العاقل) لا نستخدم that، بل نستخدم which."
+    },
+    {
+      "number": 4,
+      "level": "C1",
+      "title": "Participle Clauses & Concise Academic Style",
+      "arabicTitle": "العبارات المشتقة والأسلوب الأكاديمي المكثف",
+      "summary": "Present (-ing) and past (-ed/V3) participle clauses condense long time or cause clauses into crisp, professional prose common in reports and literature.",
+      "arabicExplanation": "تسمح العبارات المشتقة باختصار الجمل السببية والزمنية في جملة واحدة أنيقة، حيث يشير -ing للمعلوم و -ed للمجهول.",
+      "tableHeaders": ["Clause", "Meaning", "Full Form", "Example"],
+      "tableRows": [
+        ["Having + V3", "After doing X", "After she finished...", "Having analyzed the logs, we mapped the reservoir."],
+        ["Past Participle", "Passive cause", "Because it was built...", "Built in 1920, the bridge still carries heavy trains."]
+      ],
+      "quizQuestion": "___ thoroughly by two reviewers, the manuscript was approved for publication.",
+      "quizOptions": ["Checking", "Checked", "Having check", "Checks"],
+      "quizAnswerIndex": 1,
+      "quizArabicTip": "المخطوطة تم فحصها (مبني للمجهول) لذلك نبدأ بالتصريف الثالث Checked."
+    }
+  ]
+}

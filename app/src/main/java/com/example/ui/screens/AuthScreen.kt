@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +61,8 @@ import com.example.ui.components.ArabicTextBlock
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onContinueAsGuest: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,7 +110,7 @@ fun AuthScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
@@ -159,18 +162,18 @@ fun AuthScreen(
                 ) {
                     FeatureRow(
                         icon = Icons.Rounded.MenuBook,
-                        title = "Structured A1–C2 Curriculum",
-                        subtitle = "Bilingual grammar lessons, flashcards, and tap-to-translate reading."
+                        title = "Structured A1–C2 Curriculum & Paged Reader",
+                        subtitle = "Offline Room lessons, SM-2 spaced repetition, and synchronized audiobooks."
                     )
                     FeatureRow(
                         icon = Icons.Rounded.RecordVoiceOver,
-                        title = "US & UK Audio + Speaking Coach",
-                        subtitle = "Native pronunciation playback and real-time voice accuracy feedback."
+                        title = "Full-Sentence Audio & Live Camera Translator",
+                        subtitle = "Native US/UK TTS narration, instant OCR camera overlay, and format-preserving docs."
                     )
                     FeatureRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = "AI Roleplay Tutor & Writing Studio",
-                        subtitle = "Live conversational scenarios and essay scoring with Arabic tips."
+                        title = "Smart AI Action Studio & Multi-Shape Themes",
+                        subtitle = "Natural language study builder, Gemini coaching, and dynamic themes."
                     )
                 }
             }
@@ -179,7 +182,9 @@ fun AuthScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_error_banner")
                 ) {
                     Text(
                         text = errorMessage.orEmpty(),
@@ -206,10 +211,7 @@ fun AuthScreen(
                             isLoading = false
                             errorMessage = msg
                         },
-                        scope = scope,
-                        onAuthCancelled = {
-                            isLoading = false
-                        }
+                        scope = scope
                     )
                 },
                 enabled = !isLoading && !autoChecking,
@@ -243,8 +245,30 @@ fun AuthScreen(
                 }
             }
 
+            OutlinedButton(
+                onClick = onContinueAsGuest,
+                enabled = !isLoading,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("continue_as_guest_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PersonOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.continue_as_guest),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             Text(
-                text = "Your XP, streaks, bookmarks, and writing evaluations sync securely to your account.",
+                text = "Your XP, streaks, bookmarks, and writing evaluations sync securely to Google Cloud — or study 100% offline as a Guest.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

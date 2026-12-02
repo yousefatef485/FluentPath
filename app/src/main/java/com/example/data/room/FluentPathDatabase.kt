@@ -1,0 +1,144 @@
+package com.example.data.room
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.local.CurriculumLocalDao
+import com.example.data.local.GrammarLessonEntity
+import com.example.data.local.IdiomEntity
+import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
+import com.example.data.local.VocabularyEntity
+
+@Database(
+    entities = [
+        CurriculumVocabEntity::class,
+        CurriculumLessonEntity::class,
+        RoleplayScenarioEntity::class,
+        IdiomPhrasalEntity::class,
+        SpacedRepetitionEntity::class,
+        BookEntity::class,
+        BookChapterEntity::class,
+        BookBookmarkEntity::class,
+        GeneratedMiniLessonEntity::class,
+        SavedAiCreationEntity::class,
+        StudyStatsEntity::class,
+        VocabularyEntity::class,
+        GrammarLessonEntity::class,
+        LocalRoleplayScenarioEntity::class,
+        IdiomEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class FluentPathDatabase : RoomDatabase() {
+    abstract fun curriculumDao(): CurriculumDao
+    abstract fun localCurriculumDao(): CurriculumLocalDao
+    abstract fun srsDao(): SrsDao
+    abstract fun booksDao(): BooksDao
+    abstract fun aiCreationsDao(): AiCreationsDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: FluentPathDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `vocabulary` (
+                        `id` TEXT NOT NULL,
+                        `word` TEXT NOT NULL,
+                        `phonetic` TEXT NOT NULL,
+                        `arabicMeaning` TEXT NOT NULL,
+                        `englishDefinition` TEXT NOT NULL,
+                        `exampleSentence` TEXT NOT NULL,
+                        `exampleTranslation` TEXT NOT NULL,
+                        `cefrLevel` TEXT NOT NULL,
+                        `domain` TEXT NOT NULL,
+                        `register` TEXT NOT NULL,
+                        `packId` TEXT NOT NULL,
+                        `easeFactor` REAL NOT NULL,
+                        `intervalDays` INTEGER NOT NULL,
+                        `repetitions` INTEGER NOT NULL,
+                        `nextReviewDate` INTEGER NOT NULL,
+                        `isBookmarked` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocabulary_cefrLevel` ON `vocabulary` (`cefrLevel`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocabulary_domain` ON `vocabulary` (`domain`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocabulary_nextReviewDate` ON `vocabulary` (`nextReviewDate`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `grammar_lessons` (
+                        `id` TEXT NOT NULL,
+                        `titleAr` TEXT NOT NULL,
+                        `titleEn` TEXT NOT NULL,
+                        `cefrLevel` TEXT NOT NULL,
+                        `explanationAr` TEXT NOT NULL,
+                        `formula` TEXT NOT NULL,
+                        `examplesJson` TEXT NOT NULL,
+                        `quizQuestionsJson` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_grammar_lessons_cefrLevel` ON `grammar_lessons` (`cefrLevel`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `curriculum_roleplay_scenarios` (
+                        `id` TEXT NOT NULL,
+                        `titleAr` TEXT NOT NULL,
+                        `titleEn` TEXT NOT NULL,
+                        `domain` TEXT NOT NULL,
+                        `cefrLevel` TEXT NOT NULL,
+                        `aiSystemPrompt` TEXT NOT NULL,
+                        `openingLine` TEXT NOT NULL,
+                        `suggestedRepliesJson` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_curriculum_roleplay_scenarios_domain` ON `curriculum_roleplay_scenarios` (`domain`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_curriculum_roleplay_scenarios_cefrLevel` ON `curriculum_roleplay_scenarios` (`cefrLevel`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `idioms` (
+                        `id` TEXT NOT NULL,
+                        `phrase` TEXT NOT NULL,
+                        `meaningAr` TEXT NOT NULL,
+                        `literalTranslationAr` TEXT NOT NULL,
+                        `exampleSentence` TEXT NOT NULL,
+                        `exampleTranslation` TEXT NOT NULL,
+                        `cefrLevel` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idioms_cefrLevel` ON `idioms` (`cefrLevel`)")
+            }
+        }
+
+        fun getInstance(context: Context): FluentPathDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    FluentPathDatabase::class.java,
+                    "fluentpath_room_v1.db"
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

@@ -121,7 +121,10 @@ fun LibraryToolsScreen(
     onAddPlaylist: (String, String) -> Unit,
     onSelectPlaylist: (String) -> Unit,
     onSyncPlaylist: (YouTubePlaylistRow) -> Unit,
-    onDeletePlaylist: (String) -> Unit
+    onDeletePlaylist: (String) -> Unit,
+    onOpenCameraTranslator: () -> Unit = {},
+    onOpenDocumentTranslator: () -> Unit = {},
+    onOpenSpecialtyPacks: () -> Unit = {}
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
 
@@ -141,7 +144,10 @@ fun LibraryToolsScreen(
                 importProgress = bookImportProgress,
                 onOpenBook = onOpenBook,
                 onImportBook = onImportBook,
-                onDeleteImported = onDeleteImportedBook
+                onDeleteImported = onDeleteImportedBook,
+                onOpenCameraTranslator = onOpenCameraTranslator,
+                onOpenDocumentTranslator = onOpenDocumentTranslator,
+                onOpenSpecialtyPacks = onOpenSpecialtyPacks
             )
             1 -> DictionaryAndBookmarksTab(
                 accentCode = accentCode,
@@ -192,7 +198,10 @@ private fun BooksAndImporterTab(
     importProgress: BookImportProgress,
     onOpenBook: (OpenBookTarget) -> Unit,
     onImportBook: (Uri, Boolean) -> Unit,
-    onDeleteImported: (String) -> Unit
+    onDeleteImported: (String) -> Unit,
+    onOpenCameraTranslator: () -> Unit,
+    onOpenDocumentTranslator: () -> Unit,
+    onOpenSpecialtyPacks: () -> Unit
 ) {
     var preferGeoscience by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -203,6 +212,30 @@ private fun BooksAndImporterTab(
         modifier = Modifier.fillMaxSize().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Quick Smart Translators & Specialty Packs Row
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = onOpenCameraTranslator,
+                    modifier = Modifier.weight(1f).height(52.dp).testTag("library_camera_translator_btn")
+                ) {
+                    Text("📷 الكاميرا", maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = onOpenDocumentTranslator,
+                    modifier = Modifier.weight(1f).height(52.dp).testTag("library_doc_translator_btn")
+                ) {
+                    Text("📄 مستندات", maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = onOpenSpecialtyPacks,
+                    modifier = Modifier.weight(1f).height(52.dp).testTag("library_specialty_packs_btn")
+                ) {
+                    Text("📦 تخصصات", maxLines = 1)
+                }
+            }
+        }
+
         // Smart Book Importer & Automated AI Vocab Extractor Card
         item {
             Card(

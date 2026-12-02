@@ -1,0 +1,67 @@
+{
+  "id": "bilingual_stories",
+  "title": "Horizons of Fluency — Bilingual Stories",
+  "arabicTitle": "آفاق الطلاقة — قصص ومقالات ثنائية اللغة",
+  "description": "Immersive English chapters paired with Arabic translations for synchronized audio reading.",
+  "chapters": [
+    {
+      "number": 1,
+      "level": "A2",
+      "title": "The Morning Train to Alexandria",
+      "arabicTitle": "قطار الصباح إلى الإسكندرية",
+      "keyWords": ["platform", "notebook", "horizon", "breeze", "conversation"],
+      "paragraphs": [
+        {
+          "en": "At six o'clock in the morning, the railway station slowly came alive. Travelers hurried across the stone platform with warm cups of tea and small leather notebooks tucked inside their bags.",
+          "ar": "في السادسة صباحاً، بدأت محطة القطار تنبض بالحياة تدريجياً. أسرع المسافرون فوق الرصيف الحجري وبأيديهم أكواب الشاي الدافئ ودفاتر جلدية صغيرة داخل حقائبهم."
+        },
+        {
+          "en": "Karim chose a quiet window seat and opened his favorite English pocket book. Each time the train passed green fields along the Nile Delta, he underlined one new phrase and repeated it softly under his breath.",
+          "ar": "اختار كريم مقعداً هادئاً بجوار النافذة وفتح كتابه الإنجليزي المفضل. في كل مرة كان القطار يمر فيها بالحقول الخضراء على طول دلتا النيل، كان يضع خطاً تحت عبارة جديدة ويرددها بهدوء."
+        },
+        {
+          "en": "When the sea breeze finally reached the open window, he closed the pages with a smile. Consistency, he realized, turns small daily journeys into lasting mastery.",
+          "ar": "وعندما وصل نسيم البحر أخيراً إلى النافذة المفتوحة، أغلق الصفحات بابتسامة. أدرك حينها أن الاستمرارية تحوّل الرحلات اليومية الصغيرة إلى إتقان دائم."
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "level": "B1",
+      "title": "Signals Beneath the Desert",
+      "arabicTitle": "إشارات تحت رمال الصحراء",
+      "keyWords": ["subsurface", "horizon", "acoustic", "sediment", "calibration"],
+      "paragraphs": [
+        {
+          "en": "Out in the Western Desert, sunrise turns the limestone ridges gold before the field team begins its daily seismic survey. Every sensor must sit firmly in the sand so clean acoustic reflections travel back from deep rock layers.",
+          "ar": "في الصحراء الغربية، يحوّل شروق الشمس الحواف الجيرية إلى ذهب قبل أن يبدأ الفريق الميداني مسحه السيزمي اليومي. يجب تثبيت كل مستشعر بإحكام في الرمل حتى تعود الانعكاسات الصوتية واضحة من الطبقات الصخرية العميقة."
+        },
+        {
+          "en": "Dr. Nadia compared three reflection profiles on her rugged tablet while explaining the stratigraphic sequence to two young interns. Clear communication in English allowed the international crew to verify calibration curves within minutes.",
+          "ar": "قارنت الدكتورة نادية ثلاثة مقاطع انعكاس على حاسوبها اللوحي المتين وهي تشرح التتابع الطبقي لمتدربين شابين. سمح التواصل الواضح بالإنجليزية للفريق الدولي بالتحقق من منحنيات المعايرة خلال دقائق."
+        },
+        {
+          "en": "By noon, they had mapped an ancient buried river channel that held promise for fresh groundwater reserves.",
+          "ar": "وبحلول الظهيرة، كانوا قد رسموا خريطة لقناة نهر قديمة مدفونة تحمل بشائر احتياطيات جديدة من المياه الجوفية."
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "level": "B2",
+      "title": "The Art of Active Reading",
+      "arabicTitle": "فن القراءة النشطة",
+      "keyWords": ["comprehension", "context", "retention", "pronunciation", "curiosity"],
+      "paragraphs": [
+        {
+          "en": "Many learners believe reading fluency means memorizing thousands of isolated definitions. In reality, durable comprehension grows when you hear natural rhythm, connect words to vivid scenes, and pause to ask why an author chose a particular expression.",
+          "ar": "يعتقد كثير من المتعلمين أن طلاقة القراءة تعني حفظ آلاف التعريفات المنفصلة. في الحقيقة، ينمو الفهم الراسخ عندما تسمع الإيقاع الطبيعي للجملة، وتربط الكلمات بمشاهد حية، وتتوقف لتسأل لماذا اختار الكاتب تعبيراً بعينه."
+        },
+        {
+          "en": "Listening to a full paragraph while following every highlighted sentence bridges the gap between written text and effortless speech.",
+          "ar": "إن الاستماع إلى فقرة كاملة مع تتبّع كل جملة مظللة يسد الفجوة بين النص المكتوب والحديث الانسيابي."
+        }
+      ]
+    }
+  ]
+}

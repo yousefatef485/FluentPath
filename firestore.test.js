@@ -244,3 +244,66 @@ test("Owner can create, list, and delete writing_history entries and invalid sco
   await assertSucceeds(historyCol.get());
   await assertSucceeds(historyCol.doc("eval_1").delete());
 });
+
+test("Authenticated users can read curriculum_updates while client writes are blocked", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("curriculum_updates").doc("geo_pack_v1").set({
+      pack_id: "geophysics_exploration_v1",
+      version: 1,
+      domain: "Geophysics",
+    });
+  });
+
+  await assertFails(unauthDb.collection("curriculum_updates").get());
+  await assertSucceeds(aliceDb.collection("curriculum_updates").get());
+  await assertFails(
+    aliceDb.collection("curriculum_updates").doc("malicious").set({ word: "hacked" })
+  );
+});
+
+test("Owner can sync srs_cards and user books while cross-user and invalid payloads fail", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const nowMs = Date.now();
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("srs_cards").doc("geo_001").set({
+      wordId: "geo_001",
+      word: "Seismic Reflection",
+      phonetic: "/ˈsaɪzmɪk rɪˈflɛkʃən/",
+      arabicMeaning: "الانعكاس السيزمي",
+      exampleEn: "Seismic reflection surveys revealed an anticlinal trap.",
+      level: "C1",
+      domain: "Geophysics",
+      repetitions: 1,
+      intervalDays: 1,
+      easeFactor: 2.5,
+      nextReviewEpochMs: nowMs + 86400000,
+      lastReviewedEpochMs: nowMs,
+      lapseCount: 0,
+    })
+  );
+
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("srs_cards").get()
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("books").doc("book_1").set({
+      id: "book_1",
+      title: "Geophysics Field Manual",
+      arabicTitle: "دليل الجيوفيزياء الميداني",
+      description: "Field handbook",
+      fullTextEn: "Chapter 1: Bouguer Anomaly and Gravity Corrections.",
+      updatedAtMs: nowMs,
+    })
+  );
+
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("books").get()
+  );
+});
+

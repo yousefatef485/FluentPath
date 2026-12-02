@@ -4,6 +4,8 @@
     <string name="process_text_label">شرح في FluentPath</string>
     <string name="widget_title">كلمة اليوم من FluentPath</string>
     <string name="widget_subtitle">اضغط للمذاكرة</string>
+    <string name="glance_widget_title">ودجت FluentPath التفاعلي</string>
+    <string name="widget_description">كلمة اليوم، سلسلة الأيام، واختصارات سريعة للكاميرا والقارئ</string>
 
     <!-- Navigation Tabs -->
     <string name="nav_learn">تعلّم</string>
@@ -14,6 +16,7 @@
 
     <!-- Auth & Common -->
     <string name="sign_in_with_google">المتابعة باستخدام Google</string>
+    <string name="continue_as_guest">المتابعة كضيف</string>
     <string name="sign_out">تسجيل الخروج</string>
     <string name="settings_title">الإعدادات</string>
     <string name="close">إغلاق</string>

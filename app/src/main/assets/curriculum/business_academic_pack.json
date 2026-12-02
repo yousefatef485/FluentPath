@@ -1,0 +1,252 @@
+{
+  "pack_id": "business_academic_v1",
+  "version": 1,
+  "domain": "Business",
+  "vocabulary": [
+    {
+      "id": "biz_001",
+      "word": "Executive Summary",
+      "phonetic": "/ɪɡˈzekjətɪv ˈsʌməri/",
+      "arabicMeaning": "ملخص تنفيذي",
+      "englishDefinition": "A concise overview at the start of a business or technical report highlighting key findings and recommendations.",
+      "exampleSentence": "Keep the executive summary to one page so senior stakeholders can grasp the budget impact immediately.",
+      "exampleTranslation": "احرص على أن يكون الملخص التنفيذي في صفحة واحدة ليتمكن أصحاب المصلحة من استيعاب الأثر المالي فوراً.",
+      "cefrLevel": "B2",
+      "domain": "Business",
+      "register": "Formal"
+    },
+    {
+      "id": "biz_002",
+      "word": "Deliverable",
+      "phonetic": "/dɪˈlɪvərəbl/",
+      "arabicMeaning": "مُخرج قابل للتسليم",
+      "englishDefinition": "A tangible or measurable output, document, or milestone that must be completed and handed over in a project.",
+      "exampleSentence": "Each phase of the exploration contract specifies clear technical deliverables and acceptance criteria.",
+      "exampleTranslation": "تحدد كل مرحلة من عقد الاستكشاف مخرجات فنية واضحة ومعايير قبول محددة.",
+      "cefrLevel": "B2",
+      "domain": "Business",
+      "register": "Formal"
+    },
+    {
+      "id": "biz_003",
+      "word": "Stakeholder Alignment",
+      "phonetic": "/ˈsteɪkhoʊldər əˈlaɪnmənt/",
+      "arabicMeaning": "توافق أصحاب المصلحة",
+      "englishDefinition": "Ensuring all decision-makers, clients, and technical teams share the same goals, expectations, and timeline.",
+      "exampleSentence": "Early stakeholder alignment prevented costly scope changes during the third quarter.",
+      "exampleTranslation": "منع التوافق المبكر بين أصحاب المصلحة تغييرات مكلفة في نطاق العمل خلال الربع الثالث.",
+      "cefrLevel": "C1",
+      "domain": "Business",
+      "register": "Formal"
+    },
+    {
+      "id": "biz_004",
+      "word": "Feasibility Study",
+      "phonetic": "/ˌfiːzəˈbɪləti ˈstʌdi/",
+      "arabicMeaning": "دراسة جدوى",
+      "englishDefinition": "A structured assessment evaluating the technical, economic, and operational viability of a proposed project.",
+      "exampleSentence": "The bankable feasibility study confirmed strong returns even under conservative commodity prices.",
+      "exampleTranslation": "أكدت دراسة الجدوى الموثقة تحقيق عوائد قوية حتى في ظل الأسعار المتحفظة للخامات.",
+      "cefrLevel": "C1",
+      "domain": "Business",
+      "register": "Formal"
+    },
+    {
+      "id": "acad_001",
+      "word": "Empirical Evidence",
+      "phonetic": "/ɪmˈpɪrɪkəl ˈevɪdəns/",
+      "arabicMeaning": "أدلة تجريبية / ميدانية",
+      "englishDefinition": "Data acquired by direct observation, measurement, or experimentation rather than pure theoretical deduction.",
+      "exampleSentence": "Your thesis argument becomes persuasive when backed by reproducible empirical evidence.",
+      "exampleTranslation": "تصبح حجتك البحثية مقنعة عندما تدعمها أدلة تجريبية قابلة للتكرار.",
+      "cefrLevel": "C1",
+      "domain": "Academic",
+      "register": "Formal"
+    },
+    {
+      "id": "acad_002",
+      "word": "Peer-Reviewed",
+      "phonetic": "/pɪər rɪˈvjuːd/",
+      "arabicMeaning": "مُحكَّم علمياً من أقران التخصص",
+      "englishDefinition": "Evaluated and verified by independent domain experts prior to academic journal publication.",
+      "exampleSentence": "Cite peer-reviewed articles from recent issues when drafting your literature review.",
+      "exampleTranslation": "استشهد بمقالات محكّمة علمياً من أعداد حديثة عند صياغة مراجعة الأدبيات.",
+      "cefrLevel": "B2",
+      "domain": "Academic",
+      "register": "Formal"
+    },
+    {
+      "id": "acad_003",
+      "word": "Corroborate",
+      "phonetic": "/kəˈrɒbəreɪt/",
+      "arabicMeaning": "يؤكّد / يُعزز بدليل إضافي",
+      "englishDefinition": "To confirm or give independent support to a statement, theory, or experimental finding.",
+      "exampleSentence": "Independent laboratory assays corroborate the anomalies mapped in our field survey.",
+      "exampleTranslation": "تؤكد التحاليل المخبرية المستقلة الشاذات المرسومة في مسحنا الميداني.",
+      "cefrLevel": "C2",
+      "domain": "Academic",
+      "register": "Formal"
+    },
+    {
+      "id": "it_001",
+      "word": "Latency",
+      "phonetic": "/ˈleɪtənsi/",
+      "arabicMeaning": "زمن التأخير / الكمون الشبكي",
+      "englishDefinition": "The time delay between initiating a request or action and receiving the corresponding response.",
+      "exampleSentence": "Caching curriculum packs locally in Room reduces screen load latency to near zero.",
+      "exampleTranslation": "يُقلل تخزين حزم المنهج محلياً في Room زمن تأخير تحميل الشاشات إلى ما يقارب الصفر.",
+      "cefrLevel": "B2",
+      "domain": "IT",
+      "register": "Formal"
+    },
+    {
+      "id": "it_002",
+      "word": "Idempotent",
+      "phonetic": "/ˌaɪdemˈpoʊtənt/",
+      "arabicMeaning": "آمن التكرار دون أثر مكرر",
+      "englishDefinition": "Describing an operation that produces the same final state whether executed once or multiple times.",
+      "exampleSentence": "An idempotent database seeder adds new records without overwriting existing user progress.",
+      "exampleTranslation": "تضيف أداة التغذية الآمنة للتكرار السجلات الجديدة دون الكتابة فوق تقدم المستخدم الحالي.",
+      "cefrLevel": "C1",
+      "domain": "IT",
+      "register": "Formal"
+    },
+    {
+      "id": "it_003",
+      "word": "Scalability",
+      "phonetic": "/ˌskeɪləˈbɪləti/",
+      "arabicMeaning": "قابلية التوسّع",
+      "englishDefinition": "The capability of a software system or architecture to handle growing workloads smoothly.",
+      "exampleSentence": "During the system design interview, explain how sharding improves database scalability.",
+      "exampleTranslation": "اشرح خلال مقابلة تصميم الأنظمة كيف يُحسّن التقسيم من قابلية توسع قاعدة البيانات.",
+      "cefrLevel": "C1",
+      "domain": "IT",
+      "register": "Formal"
+    },
+    {
+      "id": "med_001",
+      "word": "Differential Diagnosis",
+      "phonetic": "/ˌdɪfəˈrenʃəl ˌdaɪəɡˈnoʊsɪs/",
+      "arabicMeaning": "التشخيص التفريقي",
+      "englishDefinition": "The systematic comparison of multiple possible conditions that share similar clinical symptoms.",
+      "exampleSentence": "The attending physician narrowed the differential diagnosis after reviewing the blood panel.",
+      "exampleTranslation": "قلّص الطبيب المشرف قائمة التشخيص التفريقي بعد مراجعة تحاليل الدم.",
+      "cefrLevel": "C1",
+      "domain": "Medical",
+      "register": "Formal"
+    },
+    {
+      "id": "biz_cas_001",
+      "word": "Touch Base",
+      "phonetic": "/tʌtʃ beɪs/",
+      "arabicMeaning": "يتواصل سريعاً للمتابعة",
+      "englishDefinition": "To briefly contact or reconnect with a colleague or manager to check progress.",
+      "exampleSentence": "Let's touch base after Friday's stand-up to finalize the slide deck.",
+      "exampleTranslation": "دعنا نتواصل سريعاً بعد اجتماع الجمعة السريع لإنهاء عرض الشرائح.",
+      "cefrLevel": "B2",
+      "domain": "Business",
+      "register": "Casual"
+    }
+  ],
+  "grammar_lessons": [
+    {
+      "id": "gr_biz_b2_01",
+      "titleAr": "صياغة تقارير العمل الرسمية بالأسماء المصدرية",
+      "titleEn": "Nominalization in Executive & Technical Reports",
+      "cefrLevel": "B2",
+      "explanationAr": "تحويل الأفعال والصفات إلى أسماء (مثل optimize -> optimization، fail -> failure) يجعل أسلوب التقارير ورسائل البريد التنفيذية أكثر احترافية وإيجازاً.",
+      "formula": "Verb/Adjective -> Formal Noun Phrase + Impact Verb",
+      "examples": [
+        {"en": "Optimization of the query pipeline lowered cloud costs by 22%.", "ar": "أدّى تحسين مسار الاستعلامات إلى خفض التكاليف السحابية بنسبة 22%."},
+        {"en": "Early detection of bottlenecks prevented deployment delays.", "ar": "منع الاكتشاف المبكر للاختناقات تأخر الإطلاق."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "The rapid ___ of field datasets improved executive decision speed.",
+          "options": ["integrate", "integration", "integrating", "integrated"],
+          "answerIndex": 1,
+          "explanationAr": "نستخدم الاسم المصدري integration بعد الصفة rapid في التقارير الرسمية."
+        }
+      ]
+    },
+    {
+      "id": "gr_biz_c1_01",
+      "titleAr": "لغة المقابلات التقنية: شرح المقايضات المعمارية",
+      "titleEn": "Expressing Trade-offs & Contrast Formally",
+      "cefrLevel": "C1",
+      "explanationAr": "في المقابلات التقنية وعروض البحث نستخدم روابط التباين (Whereas, Albeit, Notwithstanding, While balancing) للمقارنة الدقيقة بين المزايا والقيود.",
+      "formula": "Advantage + whereas / albeit + Limitation/Constraint",
+      "examples": [
+        {"en": "Room delivers instantaneous offline reads, albeit with manual schema migration.", "ar": "يوفّر Room قراءة فورية بدون إنترنت، وإن كان يتطلب ترحيلاً يدوياً للمخطط."},
+        {"en": "Whereas local caching cuts latency, Firestore guarantees multi-device consistency.", "ar": "بينما يقلّل التخزين المحلي زمن التأخير، يضمن فايرستور اتساق البيانات عبر الأجهزة."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "The architecture scales horizontally, ___ at higher infrastructure cost.",
+          "options": ["albeit", "because", "therefore", "unless"],
+          "answerIndex": 0,
+          "explanationAr": "تُستخدم albeit بمعنى (وإن كان / رغم أن) لإضافة قيد موجز بعد جملة إيجابية."
+        }
+      ]
+    }
+  ],
+  "idioms": [
+    {
+      "id": "idm_biz_001",
+      "phrase": "Move the needle",
+      "meaningAr": "يُحدث فرقاً ملموساً في النتائج",
+      "literalTranslationAr": "يحرّك الإبرة",
+      "exampleSentence": "Automating our daily vocabulary sync really moved the needle on retention.",
+      "exampleTranslation": "أحدثت أتمتة مزامنة المفردات اليومية فرقاً ملموساً في معدل الاستبقاء.",
+      "cefrLevel": "C1"
+    },
+    {
+      "id": "idm_biz_002",
+      "phrase": "Think outside the box",
+      "meaningAr": "يفكّر بطريقة إبداعية غير تقليدية",
+      "literalTranslationAr": "يفكّر خارج الصندوق",
+      "exampleSentence": "Our engineering lead encouraged us to think outside the box to cut APK size under 40 MB.",
+      "exampleTranslation": "شجّعنا قائد الهندسة على التفكير بإبداع لخفض حجم التطبيق لأقل من 40 ميجابايت.",
+      "cefrLevel": "B2"
+    },
+    {
+      "id": "idm_biz_003",
+      "phrase": "Ballpark figure",
+      "meaningAr": "رقم تقريبي أو تقدير مبدئي",
+      "literalTranslationAr": "رقم ملعب الكرة",
+      "exampleSentence": "Could you give the client a ballpark figure for the survey budget before Friday?",
+      "exampleTranslation": "هل يمكنك إعطاء العميل رقماً تقريبياً لميزانية المسح قبل يوم الجمعة؟",
+      "cefrLevel": "B2"
+    }
+  ],
+  "roleplay_scenarios": [
+    {
+      "id": "rp_biz_01",
+      "titleAr": "مقابلة عمل تقنية حول معمارية البيانات",
+      "titleEn": "Technical Engineering Interview: Offline-First Sync",
+      "domain": "IT",
+      "cefrLevel": "B2",
+      "openingLine": "Thanks for joining our engineering panel. Can you walk us through how you keep local Room tables synchronized with Firestore without losing user progress?",
+      "aiSystemPrompt": "You are a Staff Android Engineer interviewing a candidate about Room, DataStore, SM-2 algorithms, and non-destructive cloud delta sync. Ask practical follow-up questions and refine their professional English.",
+      "suggested_replies": [
+        "We separate user progress fields from static curriculum updates using INSERT IGNORE.",
+        "We track LOCAL_CURRICULUM_VERSION in DataStore to trigger incremental delta imports.",
+        "User-authored SM-2 intervals sync bi-directionally per user UID in Firestore."
+      ]
+    },
+    {
+      "id": "rp_biz_02",
+      "titleAr": "تقديم ملخص تنفيذي لتقرير فني ربع سنوي",
+      "titleEn": "Presenting an Executive Technical Report",
+      "domain": "Business",
+      "cefrLevel": "C1",
+      "openingLine": "Our executive committee has ten minutes before the budget vote. Please summarize your key findings, risk factors, and recommended action plan.",
+      "aiSystemPrompt": "You are a VP of Operations evaluating an executive report presentation. Ask crisp questions about ROI, feasibility, and timelines while polishing executive English register.",
+      "suggested_replies": [
+        "Our feasibility study shows a 24% efficiency gain with minimal upfront capital.",
+        "The primary bottleneck is sensor lead time, which we mitigated through dual sourcing.",
+        "I recommend approving Phase 1 deliverables today with a 60-day milestone review."
+      ]
+    }
+  ]
+}

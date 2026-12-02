@@ -4,6 +4,8 @@
     <string name="process_text_label">Explain in FluentPath</string>
     <string name="widget_title">FluentPath Word of the Day</string>
     <string name="widget_subtitle">Tap to study</string>
+    <string name="glance_widget_title">FluentPath Quick Study Widget</string>
+    <string name="widget_description">Daily vocabulary word, streak &amp; XP, and instant Camera/Reader shortcuts</string>
 
     <!-- Navigation Tabs -->
     <string name="nav_learn">Learn</string>
@@ -14,6 +16,7 @@
 
     <!-- Auth & Common -->
     <string name="sign_in_with_google">Continue with Google</string>
+    <string name="continue_as_guest">Continue as Guest</string>
     <string name="sign_out">Sign Out</string>
     <string name="settings_title">Settings</string>
     <string name="close">Close</string>

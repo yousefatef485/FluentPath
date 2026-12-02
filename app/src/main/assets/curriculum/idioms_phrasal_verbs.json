@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "items": [
+    {"id":"id_1","type":"idiom","phrase":"break the ice","meaningEn":"To start a conversation in a relaxed way","meaningAr":"يكسر الجليد / يبدأ الحديث بلطف","example":"A quick question helped break the ice at the meeting."},
+    {"id":"id_2","type":"idiom","phrase":"hit the books","meaningEn":"To begin studying seriously","meaningAr":"يبدأ المذاكرة بجدية","example":"Finals are next week, so I need to hit the books tonight."},
+    {"id":"id_3","type":"idiom","phrase":"on the same page","meaningEn":"Sharing the same understanding","meaningAr":"على نفس الموجة / متفقين في الفهم","example":"Let's review the checklist so everyone is on the same page."},
+    {"id":"id_4","type":"idiom","phrase":"piece of cake","meaningEn":"Something very easy to accomplish","meaningAr":"سهل للغاية","example":"After practicing daily, the listening test felt like a piece of cake."},
+    {"id":"id_5","type":"idiom","phrase":"cut corners","meaningEn":"To do something poorly to save time or money","meaningAr":"يختصر بشكل يضر الجودة","example":"Never cut corners when verifying engineering measurements."},
+    {"id":"id_6","type":"idiom","phrase":"the tip of the iceberg","meaningEn":"A small visible part of a much larger situation","meaningAr":"قمة جبل الجليد (جزء بسيط من حقيقة أكبر)","example":"Surface outcrops are only the tip of the iceberg in subsurface mapping."},
+    {"id":"id_7","type":"phrasal","phrase":"figure out","meaningEn":"To understand or solve something after thinking","meaningAr":"يفهم / يكتشف الحل","example":"Can you figure out why the translation skipped a paragraph?"},
+    {"id":"id_8","type":"phrasal","phrase":"brush up on","meaningEn":"To practice and improve an old skill","meaningAr":"يراجع وينعش مهارة سابقة","example":"I want to brush up on business idioms before my interview."},
+    {"id":"id_9","type":"phrasal","phrase":"look up","meaningEn":"To search for information in a dictionary or reference","meaningAr":"يبحث عن معنى كلمة أو معلومة","example":"Tap any unfamiliar word in the book to look up its meaning."},
+    {"id":"id_10","type":"phrasal","phrase":"carry out","meaningEn":"To perform or conduct an experiment or task","meaningAr":"ينفّذ / يُجري تجربة أو مهمة","example":"The team will carry out a geophysical survey next month."},
+    {"id":"id_11","type":"phrasal","phrase":"come across","meaningEn":"To find or meet unexpectedly","meaningAr":"يصادف أثناء القراءة أو البحث","example":"I came across an inspiring story while browsing the library."},
+    {"id":"id_12","type":"phrasal","phrase":"keep up with","meaningEn":"To stay informed or maintain the same pace","meaningAr":"يواكب / يستمر في المتابعة","example":"Daily flashcards help me keep up with new technical vocabulary."}
+  ]
+}

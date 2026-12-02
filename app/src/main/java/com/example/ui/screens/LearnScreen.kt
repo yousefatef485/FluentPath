@@ -67,6 +67,7 @@ import com.example.data.LessonItem
 import com.example.data.MistakeCategory
 import com.example.data.SpeechAccent
 import com.example.data.UserProgress
+import com.example.data.room.GeneratedMiniLessonEntity
 import com.example.ui.components.AccentToggleChip
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
@@ -75,15 +76,20 @@ import com.example.ui.components.EnglishLtrBlock
 import com.example.ui.components.EnglishText
 import com.example.ui.components.FahhemniChipButton
 import com.example.ui.components.LanguagePillButton
+import com.example.ui.components.LiveIconKind
+import com.example.ui.components.LiveThemeIcon
 import com.example.ui.components.PersonalNotesCard
 import com.example.ui.theme.LocalFluentTypographyConfig
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 
 @Composable
 fun LearnScreen(
     progress: UserProgress,
     settings: AppSettings,
     pinnedFeatures: List<CustomAiFeatureRow>,
+    miniLessons: List<GeneratedMiniLessonEntity> = emptyList(),
+    dueSrsCount: Int = 0,
     soundHaptics: SoundHapticsManager,
     onSelectLevel: (CefrLevel) -> Unit,
     onToggleAccent: () -> Unit,
@@ -91,6 +97,10 @@ fun LearnScreen(
     onOpenSettings: () -> Unit,
     onOpenGeoPath: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
+    onOpenSmartRequest: () -> Unit = {},
+    onOpenSpecialtyPacks: () -> Unit = {},
+    onOpenThemeStudio: () -> Unit = {},
+    onGenerateMiniLesson: () -> Unit = {},
     onRunFeature: (CustomAiFeatureRow) -> Unit,
     onSpeak: (String) -> Unit,
     onCompleteLesson: (String, Long) -> Unit,
@@ -103,6 +113,7 @@ fun LearnScreen(
     val accent = SpeechAccent.fromCode(progress.accent)
     val isAr = LocalFluentTypographyConfig.current.isArabicUi
     var openLesson by remember { mutableStateOf<LessonItem?>(null) }
+    var openMiniLesson by remember { mutableStateOf<GeneratedMiniLessonEntity?>(null) }
     var showDailyChallenge by remember { mutableStateOf(false) }
 
     if (openLesson != null) {
@@ -140,18 +151,21 @@ fun LearnScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "🔥 ${progress.streakDays}d · ⭐ ${progress.xp} XP",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiveThemeIcon(kind = LiveIconKind.STREAK_FLAME, size = 28.dp, contentDescription = "Streak Flame")
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "🔥 ${progress.streakDays}d · ⭐ ${progress.xp} XP · 🧠 $dueSrsCount SM-2",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -215,7 +229,38 @@ fun LearnScreen(
             }
         }
 
-        // My Parallel Features Launcher Bar + AI Feature Studio "+" Shortcut
+        // Smart Studio ("اطلب من التطبيق"), Specialty Packs, Theme Studio & Parallel Features
+        item {
+            Card(
+                onClick = onOpenSmartRequest,
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
+                modifier = Modifier.fillMaxWidth().testTag("home_smart_request_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LiveThemeIcon(kind = LiveIconKind.AI_COMPASS_STAR, size = 34.dp, contentDescription = "Smart Studio")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "اطلب من التطبيق (Smart Studio)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "اطلب بطاقات، اختبار، قصة صوتية، خطة تعلم أو محادثة بنقرة واحدة",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
         item {
             Row(
                 modifier = Modifier
@@ -224,6 +269,18 @@ fun LearnScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                FilledTonalButton(
+                    onClick = onOpenSpecialtyPacks,
+                    modifier = Modifier.testTag("home_specialty_packs_btn")
+                ) {
+                    Text("📦 حزم التخصصات")
+                }
+                FilledTonalButton(
+                    onClick = onOpenThemeStudio,
+                    modifier = Modifier.testTag("home_theme_studio_btn")
+                ) {
+                    Text("🎨 استوديو الأشكال")
+                }
                 FilledTonalButton(
                     onClick = onOpenFeatureStudio,
                     modifier = Modifier.testTag("home_add_ai_feature_btn")
@@ -278,6 +335,40 @@ fun LearnScreen(
                         )
                     }
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // Error-Based AI Remedial Mini-Lessons
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("🩺 دروس علاجية لنقاط ضعفك", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("يولّد الذكاء الاصطناعي درساً وقصة قصيرة بناءً على أخطائك", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        FilledTonalButton(onClick = onGenerateMiniLesson, modifier = Modifier.testTag("generate_mini_lesson_btn")) {
+                            Text("توليد درس")
+                        }
+                    }
+                    miniLessons.take(3).forEach { ml ->
+                        OutlinedButton(
+                            onClick = { openMiniLesson = ml },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📖 ${ml.titleAr} (${ml.level})", maxLines = 1)
+                        }
+                    }
                 }
             }
         }
@@ -361,6 +452,58 @@ fun LearnScreen(
             },
             onLogMistake = onLogMistake,
             onDismiss = { showDailyChallenge = false }
+        )
+    }
+
+    openMiniLesson?.let { ml ->
+        val questions = remember(ml.id) {
+            runCatching {
+                val arr = JSONArray(ml.questionsJson)
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    val optsArr = o.optJSONArray("options") ?: JSONArray()
+                    val opts = (0 until optsArr.length()).map { j -> optsArr.getString(j) }
+                    Triple(o.optString("question"), opts, o.optInt("answerIndex", 0))
+                }
+            }.getOrDefault(emptyList())
+        }
+        AlertDialog(
+            onDismissRequest = { openMiniLesson = null },
+            title = { Text("🩺 ${ml.titleAr}") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        EnglishText(ml.storyEn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        AudioSpeakButton(speaking = false, onClick = { onSpeak(ml.storyEn) })
+                    }
+                    ArabicTextBlock(ml.storyAr, color = MaterialTheme.colorScheme.primary)
+                    questions.forEach { (q, opts, ans) ->
+                        var picked by remember(q) { mutableStateOf<Int?>(null) }
+                        EnglishText(q, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        opts.forEachIndexed { idx, opt ->
+                            val mark = when {
+                                picked == null -> ""
+                                idx == ans -> "✅ "
+                                picked == idx -> "❌ "
+                                else -> ""
+                            }
+                            OutlinedButton(
+                                onClick = { if (picked == null) picked = idx },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("$mark$opt") }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onAwardDailyChallengeXp(25L)
+                    openMiniLesson = null
+                }) { Text("إنهاء (+25 XP)") }
+            },
+            dismissButton = {
+                TextButton(onClick = { openMiniLesson = null }) { Text(stringResource(R.string.close)) }
+            }
         )
     }
 }

@@ -14,34 +14,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Fix Missing Fonts & Keystores
+      - name: Ensure .env.example & Configure Keystore + Print SHA-1
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          python3 - << 'EOF'
-          import os, re, glob, shutil
-          font_dir = "app/src/main/res/font"
-          os.makedirs(font_dir, exist_ok=True)
-          base_font = glob.glob("/usr/share/fonts/**/*.ttf", recursive=True)[0]
-          fonts = {
-              "amiri", "tajawal", "ibm_plex_sans_arabic", "noto_kufi_arabic",
-              "readex_pro", "inter", "merriweather", "lora", "atkinson_hyperlegible"
-          }
-          for kt in glob.glob("app/src/**/*.kt", recursive=True):
-              with open(kt, "r", encoding="utf-8", errors="ignore") as f:
-                  fonts.update(re.findall(r"R\.font\.([a-zA-Z0-9_]+)", f.read()))
-          for name in fonts:
-              target = os.path.join(font_dir, f"{name}.ttf")
-              if not os.path.exists(target):
-                  shutil.copyfile(base_font, target)
-          EOF
+          if [ ! -f ".env.example" ]; then
+            echo "# FluentPath environment configuration" > .env.example
+          fi
+
+          KS_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
+          K_ALIAS="${KEY_ALIAS:-upload}"
+          K_PASS="${KEY_PASSWORD:-$KS_PASS}"
 
           if [ ! -f "debug.keystore" ]; then
             keytool -genkeypair -v -keystore debug.keystore -storepass android \
@@ -52,41 +46,61 @@ jobs:
 
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            cp -f release.keystore app/release.keystore
+            echo "✅ Decoded release.keystore from KEYSTORE_BASE64 secret."
           elif [ ! -f "release.keystore" ]; then
-            keytool -genkeypair -v -keystore release.keystore -storepass fluentpath123 \
-              -alias fluentpath -keypass fluentpath123 -keyalg RSA -keysize 2048 \
+            echo "⚠️ KEYSTORE_BASE64 secret not set — generating temporary upload keystore."
+            keytool -genkeypair -v -keystore release.keystore -storepass "$KS_PASS" \
+              -alias "$K_ALIAS" -keypass "$K_PASS" -keyalg RSA -keysize 2048 \
               -validity 10000 -dname "CN=FluentPath,O=FluentPath,C=EG"
-            cp -f release.keystore app/release.keystore
           fi
+          cp -f release.keystore app/release.keystore
+          cp -f release.keystore my-upload-key.jks
 
-      - name: Build, Align & Sign Valid APK
+          echo "============================================================"
+          echo "🔑 SIGNING FINGERPRINTS FOR FIREBASE CONSOLE (Google Sign-In)"
+          echo "============================================================"
+          keytool -list -v -keystore release.keystore -storepass "$KS_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || \
+          keytool -list -v -keystore release.keystore -storepass "$KS_PASS" || true
+          echo "============================================================"
+
+      - name: Build, Zipalign & Sign Release APK (+ Optional AAB)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
-          KS_PASS="${KEYSTORE_PASSWORD:-fluentpath123}"
-          K_ALIAS="${KEY_ALIAS:-fluentpath}"
+          KS_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
+          K_ALIAS="${KEY_ALIAS:-upload}"
           K_PASS="${KEY_PASSWORD:-$KS_PASS}"
 
-          export KEYSTORE_FILE="$(pwd)/release.keystore"
-          export KEYSTORE_PASSWORD="$KS_PASS"
-          export KEY_ALIAS="$K_ALIAS"
+          export KEYSTORE_PATH="$(pwd)/release.keystore"
+          export STORE_PASSWORD="$KS_PASS"
           export KEY_PASSWORD="$K_PASS"
 
           if [ ! -f "./gradlew" ]; then
             GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1 | sed 's/gradle-//')
-            gradle wrapper --gradle-version "${GRADLE_VER:-8.7}"
+            gradle wrapper --gradle-version "${GRADLE_VER:-9.3.1}"
           fi
           chmod +x gradlew
-          ./gradlew assembleRelease || ./gradlew assembleDebug
 
-          RAW_APK=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          ./gradlew assembleRelease \
+            -PversionCode="${VERSION_CODE}" \
+            -PversionName="${VERSION_NAME}"
+
+          # Build optional Android App Bundle (.aab) without failing workflow if omitted
+          ./gradlew bundleRelease \
+            -PversionCode="${VERSION_CODE}" \
+            -PversionName="${VERSION_NAME}" || true
+
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           if [ -z "$RAW_APK" ]; then
-            echo "No APK file generated!"
+            RAW_APK=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          fi
+          if [ -z "$RAW_APK" ]; then
+            echo "❌ No APK file generated!"
             exit 1
           fi
 
@@ -104,17 +118,30 @@ jobs:
             aligned.apk
 
           "$BUILD_TOOLS/apksigner" verify --verbose FluentPath.apk
+          APK_BYTES=$(stat -c%s FluentPath.apk)
+          APK_MB=$((APK_BYTES / 1024 / 1024))
+          echo "📦 Final signed APK size: ${APK_MB} MB (${APK_BYTES} bytes)"
+          if [ "$APK_MB" -ge 45 ]; then
+            echo "⚠️ Warning: APK size (${APK_MB} MB) is >= 45 MB threshold!"
+          fi
 
-      - name: Deliver APK to GitHub Releases & Telegram
+      - name: Deliver APK & AAB to GitHub Releases & Telegram (@Fluentpath_App_bot)
         env:
           RAW_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           RAW_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" FluentPath.apk \
+          ASSETS="FluentPath.apk"
+          AAB_FILE=$(find app/build/outputs/bundle/release -name "*.aab" 2>/dev/null | head -n 1 || true)
+          if [ -n "$AAB_FILE" ]; then
+            cp -f "$AAB_FILE" FluentPath.aab
+            ASSETS="FluentPath.apk FluentPath.aab"
+          fi
+
+          gh release create "$TAG" $ASSETS \
             --title "FluentPath $TAG" \
-            --notes "تطبيق FluentPath جاهز للتثبيت"
+            --notes "تطبيق FluentPath ($TAG) جاهز للتثبيت — تم التوقيع بـ v1/v2/v3 وتحسين الحجم."
 
           DOWNLOAD_URL="https://github.com/yousefatef485/FluentPath/releases/download/${TAG}/FluentPath.apk"
           CLEAN_TOKEN=$(printf '%s' "$RAW_TOKEN" | tr -d '[:space:]' | sed 's/^bot//I')
@@ -122,14 +149,91 @@ jobs:
           FILE_SIZE_MB=$(du -m FluentPath.apk | cut -f1)
 
           if [ -n "$CLEAN_TOKEN" ] && [ -n "$CLEAN_CHAT_ID" ]; then
-            if [ "$FILE_SIZE_MB" -le 48 ]; then
+            if [ "$FILE_SIZE_MB" -le 45 ]; then
               curl -s -X POST "https://api.telegram.org/bot${CLEAN_TOKEN}/sendDocument" \
                 -F chat_id="${CLEAN_CHAT_ID}" \
                 -F document=@"FluentPath.apk" \
-                -F caption="✅ تطبيق FluentPath (${TAG}) جاهز للتثبيت!" || true
+                -F caption="✅ تطبيق FluentPath (${TAG}) جاهز للتثبيت! (${FILE_SIZE_MB} MB)" || true
             else
               curl -s -X POST "https://api.telegram.org/bot${CLEAN_TOKEN}/sendMessage" \
                 -d chat_id="${CLEAN_CHAT_ID}" \
-                --data-urlencode "text=✅ تطبيق FluentPath (${TAG}) جاهز للتثبيت (الحجم: ${FILE_SIZE_MB} MB). اضغط للتحميل المباشر: ${DOWNLOAD_URL}" || true
+                --data-urlencode "text=✅ تطبيق FluentPath (${TAG}) جاهز (الحجم: ${FILE_SIZE_MB} MB). للتحميل المباشر: ${DOWNLOAD_URL}" || true
             fi
           fi
+
+      - name: Update Firestore app_config/latest_release for In-App Auto-Updater
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "ℹ️ FIREBASE_SERVICE_ACCOUNT_JSON not configured — skipping Firestore release metadata sync."
+            exit 0
+          fi
+          TAG="v${VERSION_NAME}"
+          DOWNLOAD_URL="https://github.com/yousefatef485/FluentPath/releases/download/${TAG}/FluentPath.apk"
+          python3 - << 'PYEOF'
+          import json, os, time, urllib.request, urllib.parse, subprocess, base64, tempfile
+
+          sa = json.loads(os.environ["SA_JSON"])
+          vcode = int(os.environ["VERSION_CODE"])
+          vname = os.environ["VERSION_NAME"]
+          tag = f"v{vname}"
+          dl_url = f"https://github.com/yousefatef485/FluentPath/releases/download/{tag}/FluentPath.apk"
+
+          def b64url(data: bytes) -> str:
+              return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+          now = int(time.time())
+          header = b64url(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+          claim = b64url(json.dumps({
+              "iss": sa["client_email"],
+              "scope": "https://www.googleapis.com/auth/datastore",
+              "aud": "https://oauth2.googleapis.com/token",
+              "iat": now,
+              "exp": now + 3600
+          }).encode())
+          signing_input = f"{header}.{claim}".encode()
+
+          with tempfile.NamedTemporaryFile("w", delete=False) as kf:
+              kf.write(sa["private_key"])
+              key_path = kf.name
+
+          sig = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key_path], input=signing_input)
+          os.unlink(key_path)
+          jwt_token = f"{header}.{claim}.{b64url(sig)}"
+
+          token_req = urllib.request.Request(
+              "https://oauth2.googleapis.com/token",
+              data=urllib.parse.urlencode({
+                  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "assertion": jwt_token
+              }).encode(),
+              headers={"Content-Type": "application/x-www-form-urlencoded"}
+          )
+          access_token = json.loads(urllib.request.urlopen(token_req).read().decode())["access_token"]
+
+          project_id = sa.get("project_id", "golden-sentry-513701-k8")
+          db_id = "ai-studio-android-fluentpa-4c0f1a74-5403-4f48-bb33-53aa14207ab7"
+          doc_url = f"https://firestore.googleapis.com/v1/projects/{project_id}/databases/{db_id}/documents/app_config/latest_release"
+          payload = json.dumps({
+              "fields": {
+                  "versionCode": {"integerValue": str(vcode)},
+                  "versionName": {"stringValue": vname},
+                  "downloadUrl": {"stringValue": dl_url},
+                  "releaseNotes": {"stringValue": f"FluentPath {tag} automatic release build"}
+              }
+          }).encode()
+          patch_req = urllib.request.Request(
+              doc_url,
+              data=payload,
+              method="PATCH",
+              headers={
+                  "Authorization": f"Bearer {access_token}",
+                  "Content-Type": "application/json"
+              }
+          )
+          with urllib.request.urlopen(patch_req) as resp:
+              print(f"✅ Firestore app_config/latest_release updated (HTTP {resp.status}) -> v{vname} ({vcode})")
+          PYEOF

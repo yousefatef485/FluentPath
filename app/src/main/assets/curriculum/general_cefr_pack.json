@@ -1,0 +1,341 @@
+{
+  "pack_id": "general_cefr_v1",
+  "version": 1,
+  "domain": "General",
+  "vocabulary": [
+    {
+      "id": "gen_a1_001",
+      "word": "Errand",
+      "phonetic": "/ˈerənd/",
+      "arabicMeaning": "مهمة يومية سريعة / مشوار",
+      "englishDefinition": "A short journey undertaken to deliver or collect something or run a household task.",
+      "exampleSentence": "I need to run a quick errand at the bank before heading to the office.",
+      "exampleTranslation": "أحتاج إلى قضاء مشوار سريع في البنك قبل التوجه إلى المكتب.",
+      "cefrLevel": "A1",
+      "domain": "General",
+      "register": "Casual"
+    },
+    {
+      "id": "gen_a1_002",
+      "word": "Itinerary",
+      "phonetic": "/aɪˈtɪnəreri/",
+      "arabicMeaning": "برنامج أو خط سير الرحلة",
+      "englishDefinition": "A detailed plan or route of a journey including dates, times, and destinations.",
+      "exampleSentence": "Please print a copy of our travel itinerary before boarding.",
+      "exampleTranslation": "يرجى طباعة نسخة من برنامج رحلتنا قبل الصعود إلى الطائرة.",
+      "cefrLevel": "A1",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_a2_001",
+      "word": "Commute",
+      "phonetic": "/kəˈmjuːt/",
+      "arabicMeaning": "يتنقل يومياً إلى العمل / رحلة الذهاب والعودة",
+      "englishDefinition": "To travel regularly between one's home and place of work or study.",
+      "exampleSentence": "She listens to English audio lessons during her forty-minute morning commute.",
+      "exampleTranslation": "تستمع إلى الدروس الصوتية بالإنجليزية خلال رحلة ذهابها الصباحية التي تستغرق أربعين دقيقة.",
+      "cefrLevel": "A2",
+      "domain": "General",
+      "register": "Casual"
+    },
+    {
+      "id": "gen_a2_002",
+      "word": "Reliable",
+      "phonetic": "/rɪˈlaɪəbl/",
+      "arabicMeaning": "موثوق / يُعتمد عليه",
+      "englishDefinition": "Consistently good in quality or performance and able to be trusted.",
+      "exampleSentence": "Having a reliable offline dictionary is essential when traveling in remote areas.",
+      "exampleTranslation": "يُعد امتلاك قاموس موثوق بدون إنترنت أمراً ضرورياً عند السفر إلى المناطق النائية.",
+      "cefrLevel": "A2",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_b1_001",
+      "word": "Adaptable",
+      "phonetic": "/əˈdæptəbl/",
+      "arabicMeaning": "مرن / قابل للتكيّف",
+      "englishDefinition": "Able to adjust quickly to new conditions, environments, or changing priorities.",
+      "exampleSentence": "Field engineers must remain adaptable when unexpected weather delays the schedule.",
+      "exampleTranslation": "يجب أن يظل مهندسو الميدان مرنين عندما يؤخر الطقس غير المتوقع الجدول الزمني.",
+      "cefrLevel": "B1",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_b1_002",
+      "word": "Hesitate",
+      "phonetic": "/ˈhezɪteɪt/",
+      "arabicMeaning": "يتردد",
+      "englishDefinition": "To pause before saying or doing something, especially due to uncertainty.",
+      "exampleSentence": "Do not hesitate to ask for clarification if an instruction sounds ambiguous.",
+      "exampleTranslation": "لا تتردد في طلب التوضيح إذا بدت أي تعليمات غامضة.",
+      "cefrLevel": "B1",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_b2_001",
+      "word": "Clarify",
+      "phonetic": "/ˈklærəfaɪ/",
+      "arabicMeaning": "يُوضّح / يزيل اللبس",
+      "englishDefinition": "To make a statement or concept easier to understand and free of confusion.",
+      "exampleSentence": "Could you clarify the timeline for submitting our final field observations?",
+      "exampleTranslation": "هل يمكنك توضيح الجدول الزمني لتسليم ملاحظاتنا الميدانية النهائية؟",
+      "cefrLevel": "B2",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_b2_002",
+      "word": "Resilient",
+      "phonetic": "/rɪˈzɪliənt/",
+      "arabicMeaning": "صامد / سريع التعافي والمرونة",
+      "englishDefinition": "Able to withstand or recover quickly from difficult situations or setbacks.",
+      "exampleSentence": "Consistent daily habits build a resilient memory for second-language vocabulary.",
+      "exampleTranslation": "تبني العادات اليومية المنتظمة ذاكرة صامدة لمفردات اللغة الثانية.",
+      "cefrLevel": "B2",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_c1_001",
+      "word": "Articulate",
+      "phonetic": "/ɑːrˈtɪkjələt/",
+      "arabicMeaning": "فصيح / بليغ في التعبير",
+      "englishDefinition": "Having or showing the ability to speak fluently, clearly, and coherently.",
+      "exampleSentence": "An articulate presenter translates complex data into clear decisions.",
+      "exampleTranslation": "يحوّل المتحدث البليغ البيانات المعقدة إلى قرارات واضحة.",
+      "cefrLevel": "C1",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_c1_002",
+      "word": "Pragmatic",
+      "phonetic": "/præɡˈmætɪk/",
+      "arabicMeaning": "عملي / واقعي",
+      "englishDefinition": "Dealing with things sensibly and realistically in a way based on practical considerations.",
+      "exampleSentence": "We took a pragmatic approach by testing the core prototype before expanding.",
+      "exampleTranslation": "اتبعنا نهجاً عملياً باختبار النموذج الأساسي قبل التوسع.",
+      "cefrLevel": "C1",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_c2_001",
+      "word": "Eloquent",
+      "phonetic": "/ˈeləkwənt/",
+      "arabicMeaning": "بليغ ومؤثر في الخطاب",
+      "englishDefinition": "Fluent, persuasive, and deeply expressive in speaking or writing.",
+      "exampleSentence": "Her eloquent closing remarks left the entire audience inspired.",
+      "exampleTranslation": "تركت كلماتها الختامية البليغة أثراً ملهماً في جميع الحاضرين.",
+      "cefrLevel": "C2",
+      "domain": "General",
+      "register": "Formal"
+    },
+    {
+      "id": "gen_c2_002",
+      "word": "Ubiquitous",
+      "phonetic": "/juːˈbɪkwɪtəs/",
+      "arabicMeaning": "منتشر في كل مكان",
+      "englishDefinition": "Seeming to be everywhere or present in every environment simultaneously.",
+      "exampleSentence": "Digital translation tools have become ubiquitous across international conferences.",
+      "exampleTranslation": "أصبحت أدوات الترجمة الرقمية منتشرة في كل مكان في المؤتمرات الدولية.",
+      "cefrLevel": "C2",
+      "domain": "General",
+      "register": "Formal"
+    }
+  ],
+  "grammar_lessons": [
+    {
+      "id": "gr_gen_a1_01",
+      "titleAr": "المضارع البسيط والحقائق العامة",
+      "titleEn": "Present Simple for Habits & Facts",
+      "cefrLevel": "A1",
+      "explanationAr": "يُستخدم المضارع البسيط للتعبير عن الروتين اليومي والحقائق الثابتة. مع الضمائر (he / she / it) نضيف -s أو -es للفعل الأساسي، ونستخدم do/does في السؤال والنفي.",
+      "formula": "Subject + Verb(s/es) | Do/Does + Subject + Base Verb?",
+      "examples": [
+        {"en": "Water boils at 100 degrees Celsius.", "ar": "يغلي الماء عند 100 درجة مئوية."},
+        {"en": "He reviews ten flashcards every morning.", "ar": "يراجع عشر بطاقات تعليمية كل صباح."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "My supervisor ___ every report carefully.",
+          "options": ["check", "checks", "checking", "to check"],
+          "answerIndex": 1,
+          "explanationAr": "الفاعل مفرد غائب (My supervisor) لذا نضيف s للفعل في المضارع البسيط."
+        }
+      ]
+    },
+    {
+      "id": "gr_gen_a2_01",
+      "titleAr": "المقارنة والتفضيل بالصفات",
+      "titleEn": "Comparatives & Superlatives",
+      "cefrLevel": "A2",
+      "explanationAr": "للمقارنة بين شيئين نضيف -er للصفات القصيرة أو نستخدم more قبل الصفات الطويلة مع than. وللتفضيل نستخدم the + -est أو the most.",
+      "formula": "Adj-er + than / more + Adj + than | the + Adj-est / the most + Adj",
+      "examples": [
+        {"en": "Audio practice is faster than passive reading alone.", "ar": "التدريب الصوتي أسرع من القراءة الصامتة وحدها."},
+        {"en": "This is the most accurate measurement in our survey.", "ar": "هذا هو القياس الأكثر دقة في مسحنا."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "Spaced repetition is ___ effective than cramming before exams.",
+          "options": ["more", "most", "muchly", "very"],
+          "answerIndex": 0,
+          "explanationAr": "الصفة effective طويلة وبوجود than نستخدم more."
+        }
+      ]
+    },
+    {
+      "id": "gr_gen_b1_01",
+      "titleAr": "المضارع التام مقابل الماضي البسيط",
+      "titleEn": "Present Perfect vs. Past Simple",
+      "cefrLevel": "B1",
+      "explanationAr": "الماضي البسيط يُستخدم لحدث انتهى في وقت محدد في الماضي (yesterday, in 2022)، بينما المضارع التام (have/has + V3) يربط الخبرة السابقة بالحاضر دون تحديد وقت منتهٍ.",
+      "formula": "Present Perfect: has/have + V3 | Past Simple: V2 / did + Base",
+      "examples": [
+        {"en": "I have visited three field sites since January.", "ar": "زرتُ ثلاثة مواقع ميدانية منذ يناير."},
+        {"en": "I visited the Eastern Desert site last October.", "ar": "زرتُ موقع الصحراء الشرقية في أكتوبر الماضي."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "Our team ___ the preliminary results two days ago.",
+          "options": ["has published", "published", "publishes", "have published"],
+          "answerIndex": 1,
+          "explanationAr": "وجود two days ago يحدد وقتاً ماضياً منتهياً لذا نستخدم الماضي البسيط."
+        }
+      ]
+    },
+    {
+      "id": "gr_gen_b2_01",
+      "titleAr": "الجمل الشرطية المختلطة والتخيلية",
+      "titleEn": "Second, Third & Mixed Conditionals",
+      "cefrLevel": "B2",
+      "explanationAr": "الشرطية الثانية للمواقف الافتراضية الآن، والثالثة لتخيل نتيجة ماضية مختلفة، بينما الشرطية المختلطة تربط سبباً ماضياً (had + V3) بنتيجة حاضرة (would + Base).",
+      "formula": "If + Subject + had + V3, Subject + would + Base Verb (now)",
+      "examples": [
+        {"en": "If we had calibrated the sensors earlier, we would have cleaner data today.", "ar": "لو كنا قد عايرنا المستشعرات أبكر، لكانت لدينا بيانات أنقى اليوم."},
+        {"en": "If I spoke fluent English, I would lead the international briefing.", "ar": "لو كنت أتحدث الإنجليزية بطلاقة لقدتُ الإحاطة الدولية."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "If they had saved a backup, they ___ worried right now.",
+          "options": ["won't be", "wouldn't be", "wouldn't have", "aren't"],
+          "answerIndex": 1,
+          "explanationAr": "شرطية مختلطة: السبب في الماضي (had saved) والنتيجة الآن (right now) تأخذ wouldn't be."
+        }
+      ]
+    },
+    {
+      "id": "gr_gen_c1_01",
+      "titleAr": "التقديم والتأخير الرسمي للتوكيد",
+      "titleEn": "Negative Inversion for Formal Emphasis",
+      "cefrLevel": "C1",
+      "explanationAr": "عند بدء الجملة بتعبير نفي أو حصر مثل (Not only, Seldom, Rarely, Under no circumstances) يُقدَّم الفعل المساعد على الفاعل لإعطاء أسلوب رسمي قوي.",
+      "formula": "Negative Adverbial + Auxiliary + Subject + Main Verb",
+      "examples": [
+        {"en": "Not only did the model converge, but it also reduced noise by 30%.", "ar": "لم يتقارب النموذج فحسب، بل قلّل الضوضاء بنسبة 30% أيضاً."},
+        {"en": "Rarely have field surveys produced such unambiguous signatures.", "ar": "نادراً ما أنتجت المسوحات الميدانية بصمات بهذا الوضوح."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "Under no circumstances ___ unverified coordinates to the report.",
+          "options": ["we should add", "should we add", "we add", "added we"],
+          "answerIndex": 1,
+          "explanationAr": "بعد Under no circumstances نُقدّم الفعل المساعد should على الفاعل we."
+        }
+      ]
+    },
+    {
+      "id": "gr_gen_c2_01",
+      "titleAr": "التحفّظ الأكاديمي والصيغة الإلزامية",
+      "titleEn": "C2 Subjunctive & Diplomatic Hedging",
+      "cefrLevel": "C2",
+      "explanationAr": "في الكتابات الأكاديمية والتقارير العليا نستخدم الصيغة الإلزامية (suggest/insist/essential that + V1) وأفعال التخفيف (appear to, tend to, arguably) لتقديم ادعاءات متزنة.",
+      "formula": "It is imperative that + Subject + Base Verb (no -s)",
+      "examples": [
+        {"en": "It is imperative that the laboratory verify every outlier sample.", "ar": "من الضروري للغاية أن يتحقق المختبر من كل عينة شاذة."},
+        {"en": "The evidence tentatively suggests a structural discontinuity.", "ar": "تشير الأدلة بشكل مبدئي إلى انقطاع تركيبي."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "The committee recommended that the protocol ___ updated immediately.",
+          "options": ["is", "be", "was", "will be"],
+          "answerIndex": 1,
+          "explanationAr": "بعد recommend that نستخدم المصدر المجرد (be) في الصيغة الإلزامية الرسمية."
+        }
+      ]
+    }
+  ],
+  "idioms": [
+    {
+      "id": "idm_gen_001",
+      "phrase": "Break the ice",
+      "meaningAr": "يكسر الجليد / يبدأ حديثاً ودياً لإزالة التوتر",
+      "literalTranslationAr": "يكسر الثلج",
+      "exampleSentence": "Sharing a quick travel story helped break the ice before the workshop.",
+      "exampleTranslation": "ساعدت مشاركة قصة سفر سريعة على كسر الجليد قبل ورشة العمل.",
+      "cefrLevel": "B1"
+    },
+    {
+      "id": "idm_gen_002",
+      "phrase": "Get the hang of something",
+      "meaningAr": "يتقن أسلوب العمل أو يفهم الطريقة بعد ممارسة",
+      "literalTranslationAr": "يمسك بطرف الشيء",
+      "exampleSentence": "Once you practice shadowing for a week, you quickly get the hang of natural rhythm.",
+      "exampleTranslation": "بمجرد أن تتدرب على الترديد الصوتي لأسبوع، ستتقن الإيقاع الطبيعي سريعاً.",
+      "cefrLevel": "B2"
+    },
+    {
+      "id": "idm_gen_003",
+      "phrase": "Read between the lines",
+      "meaningAr": "يفهم المعنى الخفي أو غير المصرّح به",
+      "literalTranslationAr": "يقرأ بين السطور",
+      "exampleSentence": "When reviewing client feedback, it helps to read between the lines carefully.",
+      "exampleTranslation": "عند مراجعة ملاحظات العميل، يفيد أن تقرأ ما بين السطور بعناية.",
+      "cefrLevel": "B2"
+    },
+    {
+      "id": "idm_gen_004",
+      "phrase": "Cut corners",
+      "meaningAr": "يختصر الخطوات على حساب الجودة أو السلامة",
+      "literalTranslationAr": "يقطع الزوايا",
+      "exampleSentence": "Never cut corners when calibrating safety instruments before field deployment.",
+      "exampleTranslation": "لا تختصر الخطوات أبداً عند معايرة أجهزة السلامة قبل النزول الميداني.",
+      "cefrLevel": "B2"
+    }
+  ],
+  "roleplay_scenarios": [
+    {
+      "id": "rp_gen_01",
+      "titleAr": "حجز فندق وطلب تعديل الغرفة",
+      "titleEn": "Hotel Check-in & Room Upgrade Request",
+      "domain": "General",
+      "cefrLevel": "A2",
+      "openingLine": "Good evening and welcome! I see your reservation for three nights. Would you prefer a quiet room overlooking the garden?",
+      "aiSystemPrompt": "You are a polite front-desk receptionist at an international hotel. Help the learner check in, ask natural follow-up questions about room preferences and breakfast hours, and kindly correct any grammar slips.",
+      "suggested_replies": [
+        "Yes, a quiet room away from the elevator would be great, please.",
+        "Could you tell me what time breakfast is served tomorrow?",
+        "Is high-speed Wi-Fi included in my reservation?"
+      ]
+    },
+    {
+      "id": "rp_gen_02",
+      "titleAr": "استشارة طبية عامة وشرح الأعراض",
+      "titleEn": "Clinic Consultation & Explaining Symptoms",
+      "domain": "Medical",
+      "cefrLevel": "B1",
+      "openingLine": "Hello, please have a seat. What symptoms brought you in today, and how long have you been experiencing them?",
+      "aiSystemPrompt": "You are an empathetic general practitioner conducting a clinic consultation in English. Ask clear questions about duration, severity, and allergies while helping the learner use accurate health vocabulary.",
+      "suggested_replies": [
+        "I have had a mild headache and fatigue since yesterday morning.",
+        "The discomfort gets worse late in the afternoon.",
+        "I do not have any known medication allergies."
+      ]
+    }
+  ]
+}

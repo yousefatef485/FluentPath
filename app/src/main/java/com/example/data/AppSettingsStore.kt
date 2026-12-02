@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -146,10 +147,52 @@ enum class MistakeCategory(val key: String) {
     SPELLING("spelling")
 }
 
+enum class AppShapeTheme(val id: String, val labelEn: String, val labelAr: String) {
+    CLASSIC("classic", "Classic Modern", "الشكل العصري"),
+    STONE("stone", "Sculpted Stone", "الشكل الحجري"),
+    RIVER("river", "Flowing River", "الشكل النهري"),
+    CRYSTAL("crystal", "Polygonal Crystal", "الشكل البلوري"),
+    NATURE("nature", "Organic Wood", "الشكل الطبيعي"),
+    OBSIDIAN_GOLD("obsidian_gold", "Obsidian Gold", "المعدني الفاخر");
+
+    companion object {
+        fun fromId(raw: String?): AppShapeTheme =
+            entries.firstOrNull { it.id == raw || it.name == raw } ?: CLASSIC
+    }
+}
+
+enum class ReaderPaperTexture(val id: String, val labelEn: String, val labelAr: String) {
+    CREAM("cream", "Cream", "كريمي"),
+    SEPIA("sepia", "Sepia", "ورقي قديم"),
+    WHITE("white", "Pure White", "أبيض ساطع"),
+    NIGHT("night", "Night Ink", "ليلي");
+
+    companion object {
+        fun fromId(raw: String?): ReaderPaperTexture =
+            entries.firstOrNull { it.id == raw || it.name == raw } ?: CREAM
+    }
+}
+
+enum class LauncherIconOption(val id: String, val aliasClass: String, val labelEn: String, val labelAr: String) {
+    DEFAULT("default", "com.example.MainActivityDefault", "Classic Sky", "الكلاسيكي"),
+    STONE("stone", "com.example.MainActivityStone", "Stone Emblem", "الأيقونة الحجرية"),
+    RIVER("river", "com.example.MainActivityRiver", "River Wave", "الأيقونة النهرية"),
+    CRYSTAL("crystal", "com.example.MainActivityCrystal", "Crystal Prism", "الأيقونة البلورية"),
+    GOLD("gold", "com.example.MainActivityGold", "Obsidian Gold", "الأيقونة الذهبية");
+
+    companion object {
+        fun fromId(raw: String?): LauncherIconOption =
+            entries.firstOrNull { it.id == raw || it.name == raw } ?: DEFAULT
+    }
+}
+
 data class AppSettings(
     val appLanguage: AppLanguageOption = AppLanguageOption.SYSTEM,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val appTheme: AppThemeOption = AppThemeOption.SKY_BLUE,
+    val shapeTheme: AppShapeTheme = AppShapeTheme.CLASSIC,
+    val paperTexture: ReaderPaperTexture = ReaderPaperTexture.CREAM,
+    val launcherIcon: LauncherIconOption = LauncherIconOption.DEFAULT,
     val arabicFont: ArabicFontOption = ArabicFontOption.CAIRO,
     val englishFont: EnglishFontOption = EnglishFontOption.PLUS_JAKARTA,
     val fontSizePreset: FontSizePreset = FontSizePreset.NORMAL,
@@ -157,6 +200,11 @@ data class AppSettings(
     val lineSpacingPreset: LineSpacingPreset = LineSpacingPreset.COMFORTABLE,
     val showIpa: Boolean = true,
     val challengeMode: Boolean = false,
+    val silentMode: Boolean = false,
+    val continuousListeningMode: Boolean = false,
+    val isGuestMode: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false,
+    val onboardingGoal: String = "General Fluency",
     val dailyGoalMinutes: Int = 15,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 20,
@@ -170,6 +218,15 @@ data class AppSettings(
     val sfxEnabled: Boolean = true,
     val wifiOnlySync: Boolean = false,
     val lastSyncTimestampMs: Long = 0L,
+    val lastCurriculumSyncMs: Long = 0L,
+    val localCurriculumVersion: Int = 0,
+    // Local Guest Persistence
+    val guestXp: Long = 0L,
+    val guestStreakDays: Long = 1L,
+    val guestLevel: String = "B1",
+    val guestAccent: String = "US",
+    val guestCompletedLessonIds: List<String> = emptyList(),
+    val guestMasteredWordIds: List<String> = emptyList(),
     // Instinct Integration
     val instinctMode: InstinctMode = InstinctMode.DIRECT_LINK,
     val instinctDirectUrl: String = "https://t.me/",
@@ -230,6 +287,22 @@ class AppSettingsStore(private val context: Context) {
         val wordBlitzHighScore = intPreferencesKey("word_blitz_high_score")
         val studyNotesJson = stringPreferencesKey("study_notes_json")
         val bookProgressJson = stringPreferencesKey("book_progress_json")
+        val shapeTheme = stringPreferencesKey("shape_theme")
+        val paperTexture = stringPreferencesKey("paper_texture")
+        val launcherIcon = stringPreferencesKey("launcher_icon")
+        val silentMode = booleanPreferencesKey("silent_mode")
+        val continuousListeningMode = booleanPreferencesKey("continuous_listening_mode")
+        val isGuestMode = booleanPreferencesKey("is_guest_mode")
+        val hasCompletedOnboarding = booleanPreferencesKey("has_completed_onboarding")
+        val onboardingGoal = stringPreferencesKey("onboarding_goal")
+        val lastCurriculumSyncMs = longPreferencesKey("last_curriculum_sync_ms")
+        val guestXp = longPreferencesKey("guest_xp")
+        val guestStreakDays = longPreferencesKey("guest_streak_days")
+        val guestLevel = stringPreferencesKey("guest_level")
+        val guestAccent = stringPreferencesKey("guest_accent")
+        val guestLessonsJson = stringPreferencesKey("guest_lessons_json")
+        val guestWordsJson = stringPreferencesKey("guest_words_json")
+        val localCurriculumVersion = intPreferencesKey("LOCAL_CURRICULUM_VERSION")
     }
 
     val settingsFlow: Flow<AppSettings> = context.fluentPathSettingsStore.data.map { p ->
@@ -271,7 +344,23 @@ class AppSettingsStore(private val context: Context) {
             mistakeCounts = parseIntMap(p[Keys.mistakeCountsJson]),
             wordBlitzHighScore = p[Keys.wordBlitzHighScore] ?: 0,
             studyNotes = parseStringMap(p[Keys.studyNotesJson]),
-            bookProgress = parseIntMap(p[Keys.bookProgressJson])
+            bookProgress = parseIntMap(p[Keys.bookProgressJson]),
+            shapeTheme = AppShapeTheme.fromId(p[Keys.shapeTheme]),
+            paperTexture = ReaderPaperTexture.fromId(p[Keys.paperTexture]),
+            launcherIcon = LauncherIconOption.fromId(p[Keys.launcherIcon]),
+            silentMode = p[Keys.silentMode] ?: false,
+            continuousListeningMode = p[Keys.continuousListeningMode] ?: false,
+            isGuestMode = p[Keys.isGuestMode] ?: false,
+            hasCompletedOnboarding = p[Keys.hasCompletedOnboarding] ?: false,
+            onboardingGoal = p[Keys.onboardingGoal] ?: "General Fluency",
+            lastCurriculumSyncMs = p[Keys.lastCurriculumSyncMs] ?: 0L,
+            localCurriculumVersion = p[Keys.localCurriculumVersion] ?: 0,
+            guestXp = p[Keys.guestXp] ?: 0L,
+            guestStreakDays = p[Keys.guestStreakDays] ?: 1L,
+            guestLevel = p[Keys.guestLevel] ?: "B1",
+            guestAccent = p[Keys.guestAccent] ?: "US",
+            guestCompletedLessonIds = parseStringList(p[Keys.guestLessonsJson]),
+            guestMasteredWordIds = parseStringList(p[Keys.guestWordsJson])
         )
     }
 
@@ -317,7 +406,23 @@ class AppSettingsStore(private val context: Context) {
                 mistakeCounts = parseIntMap(p[Keys.mistakeCountsJson]),
                 wordBlitzHighScore = p[Keys.wordBlitzHighScore] ?: 0,
                 studyNotes = parseStringMap(p[Keys.studyNotesJson]),
-                bookProgress = parseIntMap(p[Keys.bookProgressJson])
+                bookProgress = parseIntMap(p[Keys.bookProgressJson]),
+                shapeTheme = AppShapeTheme.fromId(p[Keys.shapeTheme]),
+                paperTexture = ReaderPaperTexture.fromId(p[Keys.paperTexture]),
+                launcherIcon = LauncherIconOption.fromId(p[Keys.launcherIcon]),
+                silentMode = p[Keys.silentMode] ?: false,
+                continuousListeningMode = p[Keys.continuousListeningMode] ?: false,
+                isGuestMode = p[Keys.isGuestMode] ?: false,
+                hasCompletedOnboarding = p[Keys.hasCompletedOnboarding] ?: false,
+                onboardingGoal = p[Keys.onboardingGoal] ?: "General Fluency",
+                lastCurriculumSyncMs = p[Keys.lastCurriculumSyncMs] ?: 0L,
+                localCurriculumVersion = p[Keys.localCurriculumVersion] ?: 0,
+                guestXp = p[Keys.guestXp] ?: 0L,
+                guestStreakDays = p[Keys.guestStreakDays] ?: 1L,
+                guestLevel = p[Keys.guestLevel] ?: "B1",
+                guestAccent = p[Keys.guestAccent] ?: "US",
+                guestCompletedLessonIds = parseStringList(p[Keys.guestLessonsJson]),
+                guestMasteredWordIds = parseStringList(p[Keys.guestWordsJson])
             )
             val next = transform(current)
             p[Keys.appLanguage] = next.appLanguage.tag
@@ -358,6 +463,22 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.wordBlitzHighScore] = next.wordBlitzHighScore
             p[Keys.studyNotesJson] = encodeStringMap(next.studyNotes)
             p[Keys.bookProgressJson] = encodeIntMap(next.bookProgress)
+            p[Keys.shapeTheme] = next.shapeTheme.id
+            p[Keys.paperTexture] = next.paperTexture.id
+            p[Keys.launcherIcon] = next.launcherIcon.id
+            p[Keys.silentMode] = next.silentMode
+            p[Keys.continuousListeningMode] = next.continuousListeningMode
+            p[Keys.isGuestMode] = next.isGuestMode
+            p[Keys.hasCompletedOnboarding] = next.hasCompletedOnboarding
+            p[Keys.onboardingGoal] = next.onboardingGoal
+            p[Keys.lastCurriculumSyncMs] = next.lastCurriculumSyncMs
+            p[Keys.localCurriculumVersion] = next.localCurriculumVersion
+            p[Keys.guestXp] = next.guestXp
+            p[Keys.guestStreakDays] = next.guestStreakDays
+            p[Keys.guestLevel] = next.guestLevel
+            p[Keys.guestAccent] = next.guestAccent
+            p[Keys.guestLessonsJson] = JSONArray(next.guestCompletedLessonIds).toString()
+            p[Keys.guestWordsJson] = JSONArray(next.guestMasteredWordIds).toString()
         }
     }
 
@@ -400,6 +521,16 @@ class AppSettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun getLocalCurriculumVersion(): Int {
+        return context.fluentPathSettingsStore.data.first()[Keys.localCurriculumVersion] ?: 0
+    }
+
+    suspend fun setLocalCurriculumVersion(version: Int) {
+        context.fluentPathSettingsStore.edit { p ->
+            p[Keys.localCurriculumVersion] = version
+        }
+    }
+
     private fun parseIntMap(raw: String?): Map<String, Int> {
         if (raw.isNullOrBlank()) return emptyMap()
         return try {
@@ -434,5 +565,15 @@ class AppSettingsStore(private val context: Context) {
         val obj = JSONObject()
         map.forEach { (k, v) -> obj.put(k, v) }
         return obj.toString()
+    }
+
+    private fun parseStringList(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }

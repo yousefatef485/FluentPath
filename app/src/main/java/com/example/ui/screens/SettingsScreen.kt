@@ -74,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import com.example.BuildConfig
 import com.example.R
 import com.example.audio.VoiceOption
 import com.example.data.AppLanguageOption
@@ -117,6 +118,9 @@ fun SettingsScreen(
     onSelectAccent: (SpeechAccent) -> Unit,
     onPreviewVoice: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
+    onOpenThemeStudio: () -> Unit = {},
+    onCheckUpdates: () -> Unit = {},
+    onOpenCloudAdmin: () -> Unit = {},
     onSyncNow: () -> Unit,
     onExportProgressJson: () -> String,
     onSendTelegramBackupNow: ((String) -> Unit) -> Unit,
@@ -131,6 +135,7 @@ fun SettingsScreen(
     var instinctTestStatus by remember { mutableStateOf("") }
     var telegramTestStatus by remember { mutableStateOf("") }
     var resetStep by remember { mutableIntStateOf(0) } // 0=hidden, 1=step1, 2=step2
+    var adminTapCount by remember { mutableIntStateOf(0) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -229,6 +234,13 @@ fun SettingsScreen(
 
         // 2. Theme Studio (9 Themes — Sky Blue Primary Default First!) & Typography (12 Fonts)
         SettingsSectionCard(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
+            Button(
+                onClick = onOpenThemeStudio,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_theme_studio_btn")
+            ) {
+                Text("✨ استوديو الأشكال والأيقونات الحية (${settings.shapeTheme.labelAr})")
+            }
+
             Text(stringResource(R.string.settings_theme_mode), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
@@ -488,6 +500,16 @@ fun SettingsScreen(
                 checked = settings.sfxEnabled,
                 onCheckedChange = { c -> onUpdateSettings { it.copy(sfxEnabled = c) } }
             )
+            SettingsSwitchRow(
+                label = "الوضع الصامت (بديل الكتابة بدل الميكروفون)",
+                checked = settings.silentMode,
+                onCheckedChange = { c -> onUpdateSettings { it.copy(silentMode = c) } }
+            )
+            SettingsSwitchRow(
+                label = "الاستماع المستمر التلقائي في المحادثة الصوتية",
+                checked = settings.continuousListeningMode,
+                onCheckedChange = { c -> onUpdateSettings { it.copy(continuousListeningMode = c) } }
+            )
         }
 
         // 5. Instinct Integration
@@ -725,6 +747,42 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.sign_out))
                 }
+            }
+            FilledTonalButton(
+                onClick = onCheckUpdates,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_check_updates_btn")
+            ) {
+                Text("🚀 التحقق من تحديثات التطبيق الآن (OTA)")
+            }
+        }
+
+        // 9. App Version & Hidden Cloud Admin (5 Taps)
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    adminTapCount++
+                    if (adminTapCount >= 5) {
+                        adminTapCount = 0
+                        onOpenCloudAdmin()
+                    }
+                }
+                .testTag("settings_version_admin_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "FluentPath v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (adminTapCount in 1..4) "متبقي ${5 - adminTapCount} نقرات لفتح لوحة النشر السحابي"
+                    else "100% Kotlin + Compose + Room + Firebase",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         Spacer(modifier = Modifier.height(16.dp))

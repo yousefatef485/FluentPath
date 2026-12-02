@@ -34,7 +34,11 @@ fun FluentPathTheme(
         ThemeMode.DARK -> true
     }
 
-    val (colorScheme, isSchemeDark) = resolveColorScheme(settings.appTheme, useDark)
+    val (colorScheme, isSchemeDark) = AppShapeThemeEngine.resolveCombinedColorScheme(
+        appTheme = settings.appTheme,
+        shapeTheme = settings.shapeTheme,
+        darkModeActive = useDark
+    )
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -73,11 +77,16 @@ fun FluentPathTheme(
         lineMult = settings.lineSpacingPreset.multiplier
     )
 
-    CompositionLocalProvider(LocalFluentTypographyConfig provides typoConfig) {
+    val activeShapes = AppShapeThemeEngine.shapesFor(settings.shapeTheme)
+
+    CompositionLocalProvider(
+        LocalFluentTypographyConfig provides typoConfig,
+        LocalShapeTheme provides settings.shapeTheme
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = FluentPathShapes,
+            shapes = activeShapes,
             content = content
         )
     }

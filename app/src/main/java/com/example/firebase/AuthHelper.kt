@@ -8,6 +8,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -37,6 +38,12 @@ fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     awaitClose { removeAuthStateListener(listener) }
 }
 
+fun resolveDefaultWebClientId(context: Context): String? {
+    return runCatching {
+        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+    }.getOrNull()
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -48,9 +55,7 @@ fun attemptAutoSignIn(
         onAuthSuccess()
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveDefaultWebClientId(context) ?: run {
         onUnauthenticated()
         return
     }
@@ -90,13 +95,14 @@ fun onGoogleSignInClicked(
     credentialManager: CredentialManager,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    scope: CoroutineScope,
-    onAuthCancelled: () -> Unit = {}
+    scope: CoroutineScope
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+    val clientId = resolveDefaultWebClientId(context)
+    if (clientId == null) {
+        onAuthError(
+            "تعذر العثور على default_web_client_id من ملف google-services.json.\n" +
+                "Missing default_web_client_id configuration."
+        )
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -116,14 +122,26 @@ fun onGoogleSignInClicked(
                 ).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type received.")
+                onAuthError("نوع بيانات الاعتماد المستلم غير مدعوم. حاول مجدداً أو تابع كضيف.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
+            onAuthError(
+                "تم إلغاء نافذة تسجيل الدخول بـ Google. تأكد من اختيار حساب Google أو اضغط «المتابعة كضيف».\n" +
+                    "(Google Sign-In was dismissed — verify SHA-1 in Firebase Console or continue as Guest.)"
+            )
+        } catch (e: NoCredentialException) {
+            Log.e(AUTH_TAG, "No Google credentials found", e)
+            onAuthError(
+                "لم يتم العثور على حساب Google جاهز على الجهاز أو أن بصمة SHA-1 غير مضافة في Firebase Console. يمكنك المتابعة كضيف الآن!"
+            )
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
+            val detail = e.localizedMessage ?: "Unknown authentication error"
+            onAuthError(
+                "فشل تسجيل الدخول بـ Google: $detail\n" +
+                    "تأكد من إضافة بصمة SHA-1 في Firebase Console أو استخدم «المتابعة كضيف»."
+            )
         }
     }
 }

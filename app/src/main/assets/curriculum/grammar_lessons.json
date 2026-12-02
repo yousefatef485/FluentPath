@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "lessons": [
+    {
+      "id": "cur_a1_present_simple",
+      "level": "A1",
+      "titleEn": "Present Simple for Daily Habits",
+      "titleAr": "المضارع البسيط للعادات اليومية",
+      "explanationAr": "نستخدم المضارع البسيط للحديث عن العادات والحقائق الثابتة. نضيف -s للفعل مع he / she / it فقط.",
+      "examples": [
+        {"en": "I study English every evening.", "ar": "أدرس الإنجليزية كل مساء."},
+        {"en": "She drinks coffee before work.", "ar": "هي تشرب القهوة قبل العمل."}
+      ],
+      "quizQuestion": "My brother ___ to work by train every day.",
+      "quizOptions": ["go", "goes", "going", "went"],
+      "quizAnswerIndex": 1
+    },
+    {
+      "id": "cur_a2_past_vs_continuous",
+      "level": "A2",
+      "titleEn": "Past Simple vs Past Continuous",
+      "titleAr": "الماضي البسيط مقابل الماضي المستمر",
+      "explanationAr": "الماضي المستمر (was/were + verb-ing) يصف حدثاً كان جارياً، والماضي البسيط يصف الحدث الذي قطعه فجأة.",
+      "examples": [
+        {"en": "I was reading a book when you called.", "ar": "كنت أقرأ كتاباً عندما اتصلتَ بي."},
+        {"en": "They were walking home while it was raining.", "ar": "كانوا يمشون للمنزل بينما كانت تمطر."}
+      ],
+      "quizQuestion": "While I ___ dinner, the phone rang.",
+      "quizOptions": ["cooked", "was cooking", "am cooking", "cook"],
+      "quizAnswerIndex": 1
+    },
+    {
+      "id": "cur_b1_present_perfect",
+      "level": "B1",
+      "titleEn": "Present Perfect: Experience & Duration",
+      "titleAr": "المضارع التام: الخبرات والمدة الزمنية",
+      "explanationAr": "نستخدم have/has + التصريف الثالث للخبرات السابقة أو حدث بدأ في الماضي وما زال مستمراً مع since و for.",
+      "examples": [
+        {"en": "I have lived in Cairo for five years.", "ar": "أعيش في القاهرة منذ خمس سنوات."},
+        {"en": "Have you ever visited an oil refinery?", "ar": "هل سبق لك زيارة مصفاة نفط؟"}
+      ],
+      "quizQuestion": "She has worked on this project ___ January.",
+      "quizOptions": ["for", "since", "during", "from"],
+      "quizAnswerIndex": 1
+    },
+    {
+      "id": "cur_b2_conditionals",
+      "level": "B2",
+      "titleEn": "Second & Third Conditionals",
+      "titleAr": "الجمل الشرطية الثانية والثالثة",
+      "explanationAr": "الشرطية الثانية للمواقف التخيلية الآن (If + past, would + V)، والثالثة للندم أو تخيل ماضٍ مختلف (If + had V3, would have + V3).",
+      "examples": [
+        {"en": "If I had more time, I would learn another language.", "ar": "لو كان لدي وقت أكثر لتعلمت لغة أخرى."},
+        {"en": "If we had calibrated the sensor, the log would have been clearer.", "ar": "لو كنا قد عايرنا المستشعر، لكان السجل أوضح."}
+      ],
+      "quizQuestion": "If they ___ earlier, they would not have missed the flight.",
+      "quizOptions": ["left", "had left", "would leave", "leave"],
+      "quizAnswerIndex": 1
+    },
+    {
+      "id": "cur_c1_inversion",
+      "level": "C1",
+      "titleEn": "Negative Inversion for Formal Emphasis",
+      "titleAr": "التقديم والتأخير الرسمي للتوكيد",
+      "explanationAr": "عند بدء الجملة بتعبير نفي مثل Not only أو Never أو Seldom، نعكس ترتيب الفعل المساعد والفاعل مثل صيغة السؤال.",
+      "examples": [
+        {"en": "Not only did she finish early, but she also helped others.", "ar": "لم تنتهِ مبكراً فحسب، بل ساعدت الآخرين أيضاً."},
+        {"en": "Seldom have researchers observed such clear data.", "ar": "نادراً ما لاحظ الباحثون بيانات بهذا الوضوح."}
+      ],
+      "quizQuestion": "Never ___ such an accurate translation model.",
+      "quizOptions": ["I have seen", "have I seen", "did I saw", "I saw"],
+      "quizAnswerIndex": 1
+    },
+    {
+      "id": "cur_c2_subjunctive_nuance",
+      "level": "C2",
+      "titleEn": "Mandative Subjunctive & Academic Hedging",
+      "titleAr": "الصيغة الإلزامية والأسلوب الأكاديمي الرصين",
+      "explanationAr": "بعد أفعال التوصية والاقتراح (recommend, insist, essential that) نستخدم مصدر الفعل دون s حتى مع المفرد في الكتابة الأكاديمية والقانونية.",
+      "examples": [
+        {"en": "The committee recommended that the report be revised immediately.", "ar": "أوصت اللجنة بأن يُراجع التقرير فوراً."},
+        {"en": "It is essential that every sample undergo strict calibration.", "ar": "من الضروري أن يخضع كل نموذج لمعايرة صارمة."}
+      ],
+      "quizQuestion": "The director insisted that each applicant ___ present on time.",
+      "quizOptions": ["is", "be", "was", "were"],
+      "quizAnswerIndex": 1
+    }
+  ]
+}

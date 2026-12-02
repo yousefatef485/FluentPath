@@ -54,6 +54,8 @@ import com.example.data.CurriculumData
 import com.example.data.LinguisticLabsData
 import com.example.data.MistakeCategory
 import com.example.data.UserProgress
+import com.example.data.room.StudyStatsEntity
+import com.example.ui.components.AnalyticsDashboardCard
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.CefrBadge
 import com.example.ui.components.EnglishText
@@ -67,6 +69,8 @@ fun ProfileScreen(
     userEmail: String?,
     bookmarkCount: Int,
     settings: AppSettings,
+    recentStats: List<StudyStatsEntity> = emptyList(),
+    dueSrsCount: Int = 0,
     onOpenSettings: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
     onAwardDrillXp: (Long) -> Unit,
@@ -166,6 +170,14 @@ fun ProfileScreen(
                 }
             }
         }
+
+        AnalyticsDashboardCard(
+            recentStats = recentStats,
+            totalMasteredWords = progress.masteredWordIds.size,
+            totalDueSrs = dueSrsCount,
+            streakDays = progress.streakDays,
+            xp = progress.xp
+        )
 
         // GitHub-Style 84-Day Study Activity Heatmap
         Card(

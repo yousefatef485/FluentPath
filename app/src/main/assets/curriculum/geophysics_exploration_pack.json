@@ -1,0 +1,362 @@
+{
+  "pack_id": "geophysics_exploration_v1",
+  "version": 1,
+  "domain": "Geophysics",
+  "vocabulary": [
+    {
+      "id": "geo_001",
+      "word": "Seismic Reflection",
+      "phonetic": "/ˈsaɪzmɪk rɪˈflɛkʃən/",
+      "arabicMeaning": "الانعكاس السيزمي (الزلزالي)",
+      "englishDefinition": "A geophysical method that uses reflected acoustic waves to image subsurface geological structures.",
+      "exampleSentence": "Seismic reflection surveys revealed a promising anticlinal trap beneath the evaporite layer.",
+      "exampleTranslation": "كشفت مسوحات الانعكاس السيزمي عن مصيدة محدبة واعدة أسفل طبقة المتبخرات.",
+      "cefrLevel": "C1",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_002",
+      "word": "Bouguer Anomaly",
+      "phonetic": "/buːˈɡeɪ əˈnɒməli/",
+      "arabicMeaning": "شاذة بوجير الجاذبية",
+      "englishDefinition": "The gravity anomaly corrected for elevation and the gravitational attraction of terrain.",
+      "exampleSentence": "A sharp negative Bouguer anomaly often indicates the presence of a low-density salt dome or sedimentary basin.",
+      "exampleTranslation": "غالباً ما تشير شاذة بوجير السالبة الحادة إلى وجود قبة ملحية منخفضة الكثافة أو حوض رسوبي.",
+      "cefrLevel": "C1",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_003",
+      "word": "Stratigraphic Trap",
+      "phonetic": "/ˌstrætɪˈɡræfɪk træp/",
+      "arabicMeaning": "مصيدة طبقية",
+      "englishDefinition": "A hydrocarbon trap formed by changes in rock type or pinch-outs rather than structural folding.",
+      "exampleSentence": "Unlike structural traps, stratigraphic traps are much harder to delineate without high-resolution well logs.",
+      "exampleTranslation": "على عكس المصائد التركيبية، يصعب تحديد حدود المصائد الطبقية بدقة دون تسجيلات آبار عالية الدقة.",
+      "cefrLevel": "B2",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_004",
+      "word": "Spectral Signature",
+      "phonetic": "/ˈspɛktrəl ˈsɪɡnətʃər/",
+      "arabicMeaning": "البصمة الطيفية",
+      "englishDefinition": "The specific combination of reflected and emitted electromagnetic radiation used to identify minerals via remote sensing.",
+      "exampleSentence": "Analyzing the spectral signature of hydrothermal alteration zones helps pinpoint potential gold mineralization.",
+      "exampleTranslation": "يساعد تحليل البصمة الطيفية لنطاقات التغير الحراري المائي في تحديد مواقع تمعدن الذهب المحتملة.",
+      "cefrLevel": "C1",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_005",
+      "word": "Spatial Interpolation",
+      "phonetic": "/ˈspeɪʃəl ɪnˌtɜːrpəˈleɪʃən/",
+      "arabicMeaning": "الاستيفاء المكاني",
+      "englishDefinition": "The process of using points with known values to estimate values at other unknown points in GIS.",
+      "exampleSentence": "Kriging is a widely used spatial interpolation technique for mapping phosphate ore grade distribution.",
+      "exampleTranslation": "تُعد طريقة كريجينج تقنية استيفاء مكاني شائعة لرسم خرائط توزيع تركيز خام الفوسفات.",
+      "cefrLevel": "B2",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_006",
+      "word": "Acoustic Impedance",
+      "phonetic": "/əˈkuːstɪk ɪmˈpiːdəns/",
+      "arabicMeaning": "المعاوقة الصوتية",
+      "englishDefinition": "The product of rock bulk density and P-wave seismic velocity governing reflection amplitude at bed boundaries.",
+      "exampleSentence": "A strong contrast in acoustic impedance between shale and sandstone generates a bright seismic horizon.",
+      "exampleTranslation": "يُولّد التباين القوي في المعاوقة الصوتية بين الطفل والحجر الرملي أفقاً سيزمياً واضحاً.",
+      "cefrLevel": "C1",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_007",
+      "word": "Normal Moveout",
+      "phonetic": "/ˈnɔːrməl ˈmuːvaʊt/",
+      "arabicMeaning": "الحيود الزمني الطبيعي (NMO)",
+      "englishDefinition": "The difference in two-way seismic traveltime between an offset receiver and a zero-offset trace.",
+      "exampleSentence": "Accurate normal moveout correction aligns reflection events across common midpoint gathers before stacking.",
+      "exampleTranslation": "يعمل تصحيح الحيود الزمني الطبيعي الدقيق على محاذاة الانعكاسات قبل عملية التجميع السيزمي.",
+      "cefrLevel": "C2",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_008",
+      "word": "Magnetotellurics",
+      "phonetic": "/mæɡˌniːtoʊtɛˈlʊərɪks/",
+      "arabicMeaning": "الطريقة الكهرومغناطيسية الأرضية (MT)",
+      "englishDefinition": "An electromagnetic geophysical method using natural geomagnetic variations to image subsurface resistivity.",
+      "exampleSentence": "We deployed magnetotellurics across the volcanic rift to map deep conductive geothermal reservoirs.",
+      "exampleTranslation": "طبّقنا القياس الكهرومغناطيسي الأرضي عبر الصدع البركاني لرسم خريطة الخزانات الحرارية العميقة.",
+      "cefrLevel": "C2",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_009",
+      "word": "Seismic Refraction",
+      "phonetic": "/ˈsaɪzmɪk rɪˈfrækʃən/",
+      "arabicMeaning": "الانكسار السيزمي",
+      "englishDefinition": "A geophysical method measuring critically refracted waves to determine shallow velocity layers and bedrock depth.",
+      "exampleSentence": "Seismic refraction profiles clearly delineated the weathered overburden above the granitic basement.",
+      "exampleTranslation": "حددت مقاطع الانكسار السيزمي بوضوح طبقة الغطاء المتجوي فوق صخور القاعدة الجرانيتية.",
+      "cefrLevel": "B2",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_010",
+      "word": "Reduced to Pole",
+      "phonetic": "/rɪˈdjuːst tə poʊl/",
+      "arabicMeaning": "الاختزال إلى القطب المغناطيسي (RTP)",
+      "englishDefinition": "A magnetic data filter that centers anomalies directly over their causative geological bodies.",
+      "exampleSentence": "Once the aeromagnetic grid was reduced to pole, the buried dike swarm aligned cleanly with surface faults.",
+      "exampleTranslation": "بمجرد اختزال الشبكة المغناطيسية الجوية إلى القطب، تطابقت السدود المدفونة مع الفوالق السطحية.",
+      "cefrLevel": "C1",
+      "domain": "Geophysics",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_011",
+      "word": "Hydrothermal Alteration",
+      "phonetic": "/ˌhaɪdroʊˈθɜːrməl ˌɔːltəˈreɪʃən/",
+      "arabicMeaning": "التغيّر الحراري المائي",
+      "englishDefinition": "Chemical and mineralogical transformation of host rock caused by hot mineral-rich fluids.",
+      "exampleSentence": "Sericite and argillic hydrothermal alteration halos frequently surround high-grade gold veins in the shield.",
+      "exampleTranslation": "غالباً ما تحيط هالات التغير الحراري المائي السريسيتية والطينية بعروق الذهب عالية التركيز.",
+      "cefrLevel": "C1",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_012",
+      "word": "Source Rock Maturation",
+      "phonetic": "/sɔːrs rɒk ˌmætʃʊˈreɪʃən/",
+      "arabicMeaning": "نضوج صخر المصدر",
+      "englishDefinition": "The thermal transformation of kerogen in organic-rich shale into oil and natural gas over geological time.",
+      "exampleSentence": "Basin modeling confirmed that source rock maturation peaked prior to Late Miocene fault reactivation.",
+      "exampleTranslation": "أكدت نمذجة الحوض أن نضوج صخر المصدر بلغ ذروته قبل إعادة تنشيط الفوالق في الميوسين المتأخر.",
+      "cefrLevel": "C1",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_013",
+      "word": "Reservoir Permeability",
+      "phonetic": "/ˈrezərvwɑːr ˌpɜːrmiəˈbɪləti/",
+      "arabicMeaning": "نفاذية الخزان الصخري",
+      "englishDefinition": "The capacity of porous rock to transmit hydrocarbons or fluids through interconnected pore spaces.",
+      "exampleSentence": "Carbonate diagenesis significantly enhanced reservoir permeability along the fractured reef trend.",
+      "exampleTranslation": "عزّزت عمليات التحوير في الصخور الجيرية نفاذية الخزان على طول نطاق الشعاب المتصدع.",
+      "cefrLevel": "B2",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_014",
+      "word": "Epithermal Vein",
+      "phonetic": "/ˌepɪˈθɜːrməl veɪn/",
+      "arabicMeaning": "عرق معدني حراري ضحل (إبيثيرمال)",
+      "englishDefinition": "A shallow mineral vein deposited from hot aqueous solutions, commonly hosting gold and silver.",
+      "exampleSentence": "Quartz-adularia epithermal veins yielded assay values exceeding twelve grams of gold per tonne.",
+      "exampleTranslation": "أعطت عروق الكوارتز-أدولاريا الحرارية الضحلة تحاليل تجاوزت اثني عشر غراماً من الذهب للطن.",
+      "cefrLevel": "C2",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_015",
+      "word": "Phosphate Beneficiation",
+      "phonetic": "/ˈfɒsfeɪt ˌbenɪfɪʃiˈeɪʃən/",
+      "arabicMeaning": "رفع تركيز خام الفوسفات",
+      "englishDefinition": "Industrial separation and upgrading processes that remove gangue minerals to raise phosphate P2O5 grade.",
+      "exampleSentence": "Washing and flotation steps in phosphate beneficiation raised concentrate grade above thirty percent.",
+      "exampleTranslation": "رفعت خطوات الغسل والتعويم في تركيز خام الفوسفات نسبة الخام المركز إلى أكثر من ثلاثين بالمئة.",
+      "cefrLevel": "C1",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_016",
+      "word": "Core Logging",
+      "phonetic": "/kɔːr ˈlɒɡɪŋ/",
+      "arabicMeaning": "توصيف العينات الأسطوانية (اللب الصخري)",
+      "englishDefinition": "Systematic geological description, photography, and sampling of cylindrical rock cores recovered by drilling.",
+      "exampleSentence": "Detailed core logging documented brecciation zones and visible pyrite along the shear contact.",
+      "exampleTranslation": "وثّق توصيف اللب الصخري الدقيق نطاقات البريشيا ووجود البيريت المرئي على طول مستوى القص.",
+      "cefrLevel": "B2",
+      "domain": "Petroleum_Mining",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_017",
+      "word": "Multispectral Band Ratio",
+      "phonetic": "/ˌmʌltiˈspektrəl bænd ˈreɪʃioʊ/",
+      "arabicMeaning": "نسبة النطاقات متعددة الأطياف",
+      "englishDefinition": "Dividing pixel reflectance values between two satellite bands to highlight iron oxides, clays, or vegetation.",
+      "exampleSentence": "Applying the ASTER multispectral band ratio highlighted clay-rich alteration zones across the pediment.",
+      "exampleTranslation": "أبرز تطبيق نسبة النطاقات متعددة الأطياف لبيانات أستر نطاقات التغير الطينية عبر السهل الصخري.",
+      "cefrLevel": "C1",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_018",
+      "word": "Digital Elevation Model",
+      "phonetic": "/ˈdɪdʒɪtəl ˌelɪˈveɪʃən ˈmɒdl/",
+      "arabicMeaning": "نموذج الارتفاع الرقمي (DEM)",
+      "englishDefinition": "A raster grid representing bare-earth terrain elevation used for watershed, slope, and structural lineament mapping.",
+      "exampleSentence": "Slope and hillshade layers derived from the Digital Elevation Model revealed concealed fault scarps.",
+      "exampleTranslation": "كشفت طبقات الانحدار والتظليل المشتقة من نموذج الارتفاع الرقمي عن جروف فوالق مستترة.",
+      "cefrLevel": "B2",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_019",
+      "word": "Georeferencing",
+      "phonetic": "/ˌdʒiːoʊˈrefrənsɪŋ/",
+      "arabicMeaning": "الإسناد الجغرافي للخرائط",
+      "englishDefinition": "Aligning scanned maps or aerial imagery to real-world geographic coordinates using ground control points.",
+      "exampleSentence": "Careful georeferencing of legacy geological sheets ensures seamless overlay with modern GPS tracks.",
+      "exampleTranslation": "يضمن الإسناد الجغرافي الدقيق للخرائط القديمة تطابقها بسلاسة مع مسارات نظام تحديد المواقع الحديثة.",
+      "cefrLevel": "B2",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    },
+    {
+      "id": "geo_020",
+      "word": "Supervised Classification",
+      "phonetic": "/ˈsuːpərvaɪzd ˌklæsɪfɪˈkeɪʃən/",
+      "arabicMeaning": "التصنيف الموجّه لصور الأقمار الصناعية",
+      "englishDefinition": "A remote-sensing machine learning workflow that trains on known rock or land-cover polygons before classifying pixels.",
+      "exampleSentence": "Random-forest supervised classification separated granitic plutons from metasedimentary units with 92% accuracy.",
+      "exampleTranslation": "فصل التصنيف الموجّه الكتل الجرانيتية عن الوحدات المتحولة الرسوبية بدقة 92%.",
+      "cefrLevel": "C1",
+      "domain": "GIS_RemoteSensing",
+      "register": "Formal"
+    }
+  ],
+  "grammar_lessons": [
+    {
+      "id": "gr_geo_b2_01",
+      "titleAr": "المبني للمجهول في التقارير الجيوفيزيائية",
+      "titleEn": "Passive Voice in Technical Exploration Reports",
+      "cefrLevel": "B2",
+      "explanationAr": "في تقارير الاستكشاف والمسوحات السيزمية نُركّز على الإجراء والبيانات لا على الشخص، لذا نستخدم صيغة المبني للمجهول (be + V3) مع تعابير الدقة العلمية.",
+      "formula": "Subject (Data/Survey) + was/were + V3 + (using/by Method)",
+      "examples": [
+        {"en": "Gravity stations were acquired along a 250-meter grid spacing.", "ar": "تم قياس محطات الجاذبية على شبكة بمسافات 250 متراً."},
+        {"en": "All raw seismic traces were filtered to attenuate ground roll.", "ar": "تمت تصفية جميع المسارات السيزمية الخام لتقليل الموجات السطحية."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "The magnetic anomalies ___ to the pole prior to depth inversion.",
+          "options": ["reduced", "were reduced", "have reducing", "reduce"],
+          "answerIndex": 1,
+          "explanationAr": "الجملة مبنية للمجهول في الماضي التقريري لأن الشاذات المغناطيسية تم اختزالها."
+        }
+      ]
+    },
+    {
+      "id": "gr_geo_c1_01",
+      "titleAr": "التعبير عن الاحتمالية والمخاطر الجيولوجية",
+      "titleEn": "Modals of Deduction & Exploration Risk",
+      "cefrLevel": "C1",
+      "explanationAr": "عند تفسير خرائط الشاذات أو احتمالية وجود مكمن نفطي أو خام معدني نستخدم (may/might indicate, likely reflects, could represent, strongly suggests) لتجنب الجزم المطلق قبل الحفر.",
+      "formula": "Anomaly/Signature + may/could/likely + Verb (indicate/represent)",
+      "examples": [
+        {"en": "This conductive zone may represent a brine-saturated fracture network.", "ar": "قد يمثل هذا النطاق الموصل شبكة صدوع مشبعة بالمياه المالحة."},
+        {"en": "The bright amplitude anomaly likely indicates trapped gas.", "ar": "تشير شاذة السعة القوية على الأرجح إلى غاز محصور."}
+      ],
+      "quiz_questions": [
+        {
+          "question": "The low-resistivity anomaly ___ indicate graphitic shear zones rather than massive sulfides.",
+          "options": ["could", "musted", "can to", "ought"],
+          "answerIndex": 0,
+          "explanationAr": "نستخدم could متبوعة بالمصدر لإظهار تفسير بديل محتمل في تقارير الاستكشاف."
+        }
+      ]
+    }
+  ],
+  "idioms": [
+    {
+      "id": "idm_geo_001",
+      "phrase": "Hit bedrock",
+      "meaningAr": "يصل إلى الأساس المتين أو الحقيقة الجوهرية",
+      "literalTranslationAr": "يصطدم بصخر القاعدة",
+      "exampleSentence": "Once we integrated the well logs with 3D seismic, our interpretation finally hit bedrock.",
+      "exampleTranslation": "بمجرد دمجنا تسجيلات الآبار مع المسح السيزمي ثلاثي الأبعاد، استند تفسيرنا إلى أساس راسخ.",
+      "cefrLevel": "B2"
+    },
+    {
+      "id": "idm_geo_002",
+      "phrase": "Strike gold",
+      "meaningAr": "يحقق اكتشافاً أو نجاحاً باهراً",
+      "literalTranslationAr": "يعثر على عرق ذهب",
+      "exampleSentence": "The exploration team struck gold when hole number four intersected a thick quartz reef.",
+      "exampleTranslation": "حقق فريق الاستكشاف اكتشافاً كبيراً عندما قاطع البئر رقم أربعة عرق كوارتز سميكاً.",
+      "cefrLevel": "B2"
+    },
+    {
+      "id": "idm_geo_003",
+      "phrase": "Uncharted territory",
+      "meaningAr": "منطقة أو مجال جديد لم يُدرس من قبل",
+      "literalTranslationAr": "أرض غير مرسومة على الخرائط",
+      "exampleSentence": "Drilling below four thousand meters in that sub-basin took the crew into uncharted territory.",
+      "exampleTranslation": "أدخل الحفر تحت عمق أربعة آلاف متر في ذلك الحوض الفرعي الفريق في منطقة غير مسبوقة.",
+      "cefrLevel": "C1"
+    }
+  ],
+  "roleplay_scenarios": [
+    {
+      "id": "rp_geo_01",
+      "titleAr": "مناقشة بيانات مسح جيوفيزيائي مع مدير الاستكشاف",
+      "titleEn": "Presenting Geophysical Survey Findings",
+      "domain": "Geophysics",
+      "cefrLevel": "B2",
+      "openingLine": "Good morning. I reviewed your preliminary gravity and magnetic maps for the Eastern Desert block. Which anomaly looks most promising for drilling?",
+      "aiSystemPrompt": "You are an Exploration Manager reviewing gravity, magnetic, and seismic survey data with a junior geophysicist. Ask realistic technical follow-up questions and gently refine their English phrasing.",
+      "suggested_replies": [
+        "Anomaly B shows a sharp RTP magnetic high coinciding with a negative Bouguer trend.",
+        "We also cross-checked the ASTER clay alteration band ratio over the target zone.",
+        "I recommend running a short seismic refraction line before finalizing collar coordinates."
+      ]
+    },
+    {
+      "id": "rp_geo_02",
+      "titleAr": "إحاطة هندسة البترول حول تسجيلات الآبار",
+      "titleEn": "Petroleum Well-Log & Reservoir Briefing",
+      "domain": "Petroleum_Mining",
+      "cefrLevel": "C1",
+      "openingLine": "Welcome to the asset review. Looking at the gamma-ray, resistivity, and neutron-density crossover in Well Alpha-3, how confident are you in net pay thickness?",
+      "aiSystemPrompt": "You are a Senior Petrophysicist interviewing a geologist/geophysicist about hydrocarbon pay zones, porosity, permeability, and stratigraphic traps. Probe technical clarity and polish formal English terminology.",
+      "suggested_replies": [
+        "We identified twelve meters of clean sandstone with low gamma-ray and strong resistivity separation.",
+        "The neutron-density crossover confirms light hydrocarbons rather than water-bearing rock.",
+        "However, core permeability measurements are needed to verify flow potential."
+      ]
+    },
+    {
+      "id": "rp_geo_03",
+      "titleAr": "تقرير رسم خرائط الاستشعار عن بُعد ونظم GIS",
+      "titleEn": "Remote Sensing & GIS Mineral Mapping Review",
+      "domain": "GIS_RemoteSensing",
+      "cefrLevel": "B2",
+      "openingLine": "I opened your QGIS project and spectral index layers. How did you separate iron-oxide alteration from desert varnish noise?",
+      "aiSystemPrompt": "You are a Lead GIS & Remote Sensing Specialist reviewing mineral exploration layers (ASTER, Sentinel-2, Kriging interpolation, DEM). Ask concise practical questions and refine technical English.",
+      "suggested_replies": [
+        "We combined band ratios with supervised classification trained on verified field outcrops.",
+        "Then we applied Kriging spatial interpolation to map phosphate and trace-element grades.",
+        "All shapefiles were georeferenced to UTM Zone 36N WGS84."
+      ]
+    }
+  ]
+}

@@ -81,12 +81,14 @@ import com.example.data.DictionaryEntry
 import com.example.data.SpeechAccent
 import com.example.data.UserProgress
 import com.example.data.WordBookmark
+import com.example.data.room.SpacedRepetitionEntity
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.DictionaryEntrySheet
 import com.example.ui.components.EnglishLtrBlock
 import com.example.ui.components.EnglishText
 import com.example.ui.components.FahhemniChipButton
+import com.example.ui.components.PronunciationCoachCard
 import com.example.ui.components.VoicePersonaBar
 import com.example.ui.theme.PhoneticTextStyle
 import kotlinx.coroutines.launch
@@ -97,8 +99,13 @@ fun PracticeScreen(
     progress: UserProgress,
     settings: AppSettings,
     bookmarks: List<WordBookmark>,
+    srsReviews: List<SpacedRepetitionEntity> = emptyList(),
+    dueSrsCount: Int = 0,
     soundHaptics: SoundHapticsManager,
     onSpeak: (String) -> Unit,
+    onSpeakWithRate: (String, Float) -> Unit = { text, _ -> onSpeak(text) },
+    onReviewSrs: (SpacedRepetitionEntity, Int) -> Unit = { _, _ -> },
+    onRequestAiPronunciationTip: suspend (String, String, List<String>) -> String = { _, _, _ -> "" },
     onToggleWordMastered: (String) -> Unit,
     onCompleteReading: (String) -> Unit,
     onCompleteSpeaking: (String) -> Unit,
@@ -137,8 +144,11 @@ fun PracticeScreen(
             0 -> SwipeFlashcardsTab(
                 progress = progress,
                 settings = settings,
+                srsReviews = srsReviews,
+                dueSrsCount = dueSrsCount,
                 soundHaptics = soundHaptics,
                 onSpeak = onSpeak,
+                onReviewSrs = onReviewSrs,
                 onToggleMastered = onToggleWordMastered,
                 onToggleBookmark = onToggleBookmark,
                 onSelectVoicePersona = onSelectVoicePersona,
@@ -160,6 +170,8 @@ fun PracticeScreen(
                 settings = settings,
                 progress = progress,
                 onSpeak = onSpeak,
+                onSpeakWithRate = onSpeakWithRate,
+                onRequestAiPronunciationTip = onRequestAiPronunciationTip,
                 onCompleteSpeaking = onCompleteSpeaking
             )
         }
@@ -170,8 +182,11 @@ fun PracticeScreen(
 private fun SwipeFlashcardsTab(
     progress: UserProgress,
     settings: AppSettings,
+    srsReviews: List<SpacedRepetitionEntity>,
+    dueSrsCount: Int,
     soundHaptics: SoundHapticsManager,
     onSpeak: (String) -> Unit,
+    onReviewSrs: (SpacedRepetitionEntity, Int) -> Unit,
     onToggleMastered: (String) -> Unit,
     onToggleBookmark: (DictionaryEntry) -> Unit,
     onSelectVoicePersona: (com.example.data.VoicePersona) -> Unit,
@@ -340,7 +355,10 @@ private fun SwipeFlashcardsTab(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ArabicTextBlock(word.arabicMeaning, isTitle = true, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            EnglishText(word.example, style = MaterialTheme.typography.bodyMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                EnglishText(word.example, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                AudioSpeakButton(speaking = false, onClick = { onSpeak(word.example) })
+                            }
                         }
                     }
                 } else {
@@ -385,6 +403,70 @@ private fun SwipeFlashcardsTab(
                         Text(stringResource(R.string.save))
                     }
                     FahhemniChipButton(onClick = { onOpenFahhemni(word.word, word.example) })
+                }
+            }
+        }
+
+        // SM-2 Spaced Repetition Review Queue (Room)
+        val nowMs = remember(srsReviews) { System.currentTimeMillis() }
+        val dueCards = remember(srsReviews, nowMs) {
+            val due = srsReviews.filter { it.nextReviewEpochMs <= nowMs }
+            if (due.isNotEmpty()) due else srsReviews.take(10)
+        }
+        val activeSrs = dueCards.firstOrNull()
+        if (activeSrs != null) {
+            var showSrsMeaning by remember(activeSrs.wordId) { mutableStateOf(false) }
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth().testTag("sm2_review_queue_card")
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "🧠 جدول المراجعة المتباعدة (SM-2) · مستحق: $dueSrsCount",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        AudioSpeakButton(speaking = false, onClick = { onSpeak(activeSrs.word) })
+                    }
+                    EnglishText(activeSrs.word, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (activeSrs.phonetic.isNotBlank()) {
+                        Text(activeSrs.phonetic, style = PhoneticTextStyle, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (!showSrsMeaning) {
+                        OutlinedButton(onClick = { showSrsMeaning = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("إظهار الترجمة والمثال")
+                        }
+                    } else {
+                        ArabicTextBlock(activeSrs.arabicMeaning, isTitle = true)
+                        if (activeSrs.exampleEn.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                EnglishText(activeSrs.exampleEn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                AudioSpeakButton(speaking = false, onClick = { onSpeak(activeSrs.exampleEn) })
+                            }
+                        }
+                        Text("قيّم تذكرك للجدولة الذكية:", style = MaterialTheme.typography.labelSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 1) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("أعدها", maxLines = 1) }
+                            FilledTonalButton(
+                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 3) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("صعبة", maxLines = 1) }
+                            Button(
+                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 5) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("أتقنتها", maxLines = 1) }
+                        }
+                    }
                 }
             }
         }
@@ -522,6 +604,8 @@ private fun SpeakingDrillTab(
     settings: AppSettings,
     progress: UserProgress,
     onSpeak: (String) -> Unit,
+    onSpeakWithRate: (String, Float) -> Unit,
+    onRequestAiPronunciationTip: suspend (String, String, List<String>) -> String,
     onCompleteSpeaking: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -536,6 +620,7 @@ private fun SpeakingDrillTab(
 
     var listening by remember { mutableStateOf(false) }
     var partial by remember { mutableStateOf("") }
+    var spokenFinal by remember(prompt.id) { mutableStateOf("") }
     var evalResult by remember(prompt.id) { mutableStateOf<SpeakingEvaluationResult?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -546,6 +631,7 @@ private fun SpeakingDrillTab(
             onPartialResult = { partial = it },
             onFinalResult = { spoken ->
                 partial = spoken
+                spokenFinal = spoken
                 val ev = PronunciationScorer.evaluate(prompt.text, spoken)
                 evalResult = ev
                 if (ev.matchPercent >= 65) onCompleteSpeaking(prompt.id)
@@ -566,57 +652,51 @@ private fun SpeakingDrillTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Dialect: ${if (settings.recognitionDialect == SpeechAccent.UK) "🇬🇧 en-GB" else "🇺🇸 en-US"}", style = MaterialTheme.typography.labelMedium)
-                    AudioSpeakButton(speaking = false, onClick = { onSpeak(prompt.text) })
-                }
-                EnglishText(prompt.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                ArabicTextBlock(prompt.arabicHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "تلميح عربي: ${prompt.arabicHint}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
-                Button(
-                    onClick = {
-                        if (listening) {
-                            recognizer.stopListening()
-                            listening = false
-                        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            beginListening()
-                        } else {
-                            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("speaking_drill_mic_btn")
-                ) {
-                    Icon(if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (listening) stringResource(R.string.voice_listening) else stringResource(R.string.voice_tap_to_speak))
+        PronunciationCoachCard(
+            targetSentence = prompt.text,
+            spokenTranscript = spokenFinal.ifBlank { partial },
+            isListening = listening,
+            silentMode = settings.silentMode,
+            onSpeakSentence = { text, rate -> onSpeakWithRate(text, rate) },
+            onStartListening = {
+                if (listening) {
+                    recognizer.stopListening()
+                    listening = false
+                } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    beginListening()
+                } else {
+                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
-
-                if (partial.isNotBlank()) {
-                    EnglishText("You said: $partial", style = MaterialTheme.typography.bodyMedium)
-                }
-                evalResult?.let { ev ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)) {
-                        Text(
-                            text = "🎯 Pronunciation Match: ${ev.matchPercent}%",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
-                errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-
-                OutlinedButton(onClick = { idx = (idx + 1) % prompts.size }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.next))
-                }
+            },
+            onRequestAiPronunciationTip = onRequestAiPronunciationTip,
+            onManualTypedAnswer = { typed ->
+                spokenFinal = typed
+                val ev = PronunciationScorer.evaluate(prompt.text, typed)
+                evalResult = ev
+                if (ev.matchPercent >= 65) onCompleteSpeaking(prompt.id)
             }
+        )
+
+        evalResult?.let { ev ->
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)) {
+                Text(
+                    text = "🎯 Pronunciation Match: ${ev.matchPercent}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+        errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+        OutlinedButton(onClick = { idx = (idx + 1) % prompts.size }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text(stringResource(R.string.next))
         }
     }
 }

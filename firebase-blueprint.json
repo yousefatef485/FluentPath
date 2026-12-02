@@ -170,26 +170,96 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SrsCard": {
+      "title": "SrsCard",
+      "description": "Spaced repetition SM-2 card state synchronized across devices for an authenticated learner.",
+      "type": "object",
+      "properties": {
+        "wordId": { "type": "string" },
+        "word": { "type": "string" },
+        "phonetic": { "type": "string" },
+        "arabicMeaning": { "type": "string" },
+        "exampleEn": { "type": "string" },
+        "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
+        "domain": { "type": "string" },
+        "repetitions": { "type": "integer" },
+        "intervalDays": { "type": "integer" },
+        "easeFactor": { "type": "number" },
+        "nextReviewEpochMs": { "type": "integer" },
+        "lastReviewedEpochMs": { "type": "integer" },
+        "lapseCount": { "type": "integer" }
+      },
+      "required": [
+        "wordId",
+        "word",
+        "phonetic",
+        "arabicMeaning",
+        "exampleEn",
+        "level",
+        "domain",
+        "repetitions",
+        "intervalDays",
+        "easeFactor",
+        "nextReviewEpochMs",
+        "lastReviewedEpochMs",
+        "lapseCount"
+      ]
+    },
+    "UserBook": {
+      "title": "UserBook",
+      "description": "User-imported book backup stored for cross-device sync.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "arabicTitle": { "type": "string" },
+        "description": { "type": "string" },
+        "fullTextEn": { "type": "string" },
+        "updatedAtMs": { "type": "integer" }
+      },
+      "required": ["id", "title", "arabicTitle", "description", "fullTextEn", "updatedAtMs"]
+    },
+    "CurriculumUpdate": {
+      "title": "CurriculumUpdate",
+      "description": "Read-only delta curriculum pack or item published by backend admins for non-destructive local seeding.",
+      "type": "object",
+      "properties": {
+        "pack_id": { "type": "string" },
+        "version": { "type": "integer" },
+        "domain": { "type": "string" },
+        "kind": { "type": "string" },
+        "vocabulary": { "type": "array" },
+        "grammar_lessons": { "type": "array" },
+        "roleplay_scenarios": { "type": "array" },
+        "idioms": { "type": "array" }
+      }
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProgress"
-      },
+      "schema": { "$ref": "#/entities/UserProgress" },
       "description": "Private learner progress and preferences document scoped strictly to the authenticated user."
     },
     "/users/{userId}/bookmarks/{bookmarkId}": {
-      "schema": {
-        "$ref": "#/entities/WordBookmark"
-      },
+      "schema": { "$ref": "#/entities/WordBookmark" },
       "description": "User's bookmarked English words and dictionary entries."
     },
     "/users/{userId}/writing_history/{entryId}": {
-      "schema": {
-        "$ref": "#/entities/WritingEntry"
-      },
+      "schema": { "$ref": "#/entities/WritingEntry" },
       "description": "User's saved AI writing evaluations and polished revisions."
+    },
+    "/users/{userId}/srs_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/SrsCard" },
+      "description": "User's SM-2 spaced repetition review cards synchronized across devices."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/UserBook" },
+      "description": "User's imported books synchronized across devices."
+    },
+    "/curriculum_updates/{updateId}": {
+      "schema": { "$ref": "#/entities/CurriculumUpdate" },
+      "description": "Curated curriculum delta packs synced into Room using OnConflictStrategy.IGNORE."
     }
   }
 }

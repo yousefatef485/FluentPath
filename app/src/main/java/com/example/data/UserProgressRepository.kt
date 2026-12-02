@@ -225,7 +225,14 @@ class UserProgressRepository(
 
     suspend fun checkLatestReleaseVersion(currentVersionCode: Int): AppReleaseInfo? {
         return try {
-            val snap = db.collection("app_meta").document("latest_release").get().await()
+            val primarySnap = runCatching {
+                db.collection("app_config").document("latest_release").get().await()
+            }.getOrNull()
+            val snap = if (primarySnap != null && primarySnap.exists()) {
+                primarySnap
+            } else {
+                db.collection("app_meta").document("latest_release").get().await()
+            }
             if (!snap.exists()) return null
             val latestCode = snap.getLong("versionCode")?.toInt() ?: return null
             if (latestCode > currentVersionCode) {
@@ -237,7 +244,7 @@ class UserProgressRepository(
                 )
             } else null
         } catch (_: Exception) {
-            // Gracefully ignore if /app_meta/latest_release is not provisioned or restricted by rules
+            // Gracefully ignore if /app_config/latest_release is not provisioned or restricted by rules
             null
         }
     }

@@ -15,7 +15,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-]+$');
     }
 
     function incoming() {
@@ -77,6 +77,57 @@ service cloud.firestore {
              data.score is int && data.score >= 0 && data.score <= 100 &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSrsCard(data) {
+      return data.wordId is string && data.wordId.size() >= 1 && data.wordId.size() <= 128 &&
+             data.word is string && data.word.size() >= 1 && data.word.size() <= 120 &&
+             data.phonetic is string && data.phonetic.size() <= 120 &&
+             data.arabicMeaning is string && data.arabicMeaning.size() <= 300 &&
+             data.exampleEn is string && data.exampleEn.size() <= 500 &&
+             isValidLevel(data.level) &&
+             data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 80 &&
+             data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 10000 &&
+             data.intervalDays is int && data.intervalDays >= 0 && data.intervalDays <= 36500 &&
+             (data.easeFactor is float || data.easeFactor is int) && data.easeFactor >= 1.0 && data.easeFactor <= 5.0 &&
+             data.nextReviewEpochMs is int && data.nextReviewEpochMs >= 0 &&
+             data.lastReviewedEpochMs is int && data.lastReviewedEpochMs >= 0 &&
+             data.lapseCount is int && data.lapseCount >= 0 && data.lapseCount <= 10000;
+    }
+
+    function isValidUserBook(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.arabicTitle is string && data.arabicTitle.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.fullTextEn is string && data.fullTextEn.size() >= 1 && data.fullTextEn.size() <= 100000 &&
+             data.updatedAtMs is int && data.updatedAtMs >= 0;
+    }
+
+    // Curated read-only curriculum updates, specialty packs, cloud books & app release config
+    match /curriculum_updates/{updateId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /specialty_packs/{packId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /cloud_books/{bookId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /app_config/{docId} {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    match /app_meta/{docId} {
+      allow get: if isSignedIn();
+      allow list, write: if false;
     }
 
     match /users/{userId} {
@@ -170,6 +221,48 @@ service cloud.firestore {
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /srs_cards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(cardId) &&
+                                 incoming().keys().hasAll([
+                                   'wordId', 'word', 'phonetic', 'arabicMeaning',
+                                   'exampleEn', 'level', 'domain', 'repetitions',
+                                   'intervalDays', 'easeFactor', 'nextReviewEpochMs',
+                                   'lastReviewedEpochMs', 'lapseCount'
+                                 ]) &&
+                                 incoming().keys().hasOnly([
+                                   'wordId', 'word', 'phonetic', 'arabicMeaning',
+                                   'exampleEn', 'level', 'domain', 'repetitions',
+                                   'intervalDays', 'easeFactor', 'nextReviewEpochMs',
+                                   'lastReviewedEpochMs', 'lapseCount'
+                                 ]) &&
+                                 isValidSrsCard(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /books/{bookId} {
+        allow get: if isOwner(userId) && isValidId(bookId);
+        allow list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(bookId) &&
+                                 incoming().keys().hasAll([
+                                   'id', 'title', 'arabicTitle', 'description',
+                                   'fullTextEn', 'updatedAtMs'
+                                 ]) &&
+                                 incoming().keys().hasOnly([
+                                   'id', 'title', 'arabicTitle', 'description',
+                                   'fullTextEn', 'updatedAtMs'
+                                 ]) &&
+                                 isValidUserBook(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(bookId);
       }
     }
   }
