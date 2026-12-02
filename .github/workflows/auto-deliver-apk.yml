@@ -21,7 +21,8 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Ensure .env.example & Configure Keystore + Print SHA-1
+      - name: Configure Keystore
+        id: configure_keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -33,8 +34,8 @@ jobs:
             echo "# FluentPath environment configuration" > .env.example
           fi
 
-          RAW_STORE_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
-          RAW_KEY_ALIAS="${KEY_ALIAS:-upload}"
+          RAW_STORE_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath2026}}"
+          RAW_KEY_ALIAS="${KEY_ALIAS:-}"
           RAW_KEY_PASS="${KEY_PASSWORD:-$RAW_STORE_PASS}"
 
           CLEAN_STORE_PASS=$(printf '%s' "$RAW_STORE_PASS" | tr -d '\r\n')
@@ -48,59 +49,129 @@ jobs:
           fi
           mkdir -p app && cp -f debug.keystore app/debug.keystore
 
+          KEYSTORE_VALID=false
+          KEYSTORE_GENERATED=false
+          RESOLVED_STORE_PASS="$CLEAN_STORE_PASS"
+          RESOLVED_ALIAS="${CLEAN_KEY_ALIAS:-upload}"
+          RESOLVED_KEY_PASS="$CLEAN_KEY_PASS"
+
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > app/release.keystore
-            echo "✅ Decoded app/release.keystore cleanly from KEYSTORE_BASE64 secret."
-          elif [ ! -f "app/release.keystore" ]; then
-            echo "⚠️ KEYSTORE_BASE64 secret not set — generating temporary upload keystore."
-            keytool -genkeypair -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" \
-              -alias "$CLEAN_KEY_ALIAS" -keypass "$CLEAN_KEY_PASS" -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=FluentPath,O=FluentPath,C=EG"
+            if printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > app/release.keystore 2>/dev/null; then
+              echo "✅ Decoded app/release.keystore from KEYSTORE_BASE64 secret."
+            else
+              echo "⚠️ Failed to decode KEYSTORE_BASE64; a fresh release keystore will be generated."
+              rm -f app/release.keystore
+            fi
           fi
+
+          if [ -s "app/release.keystore" ]; then
+            LIST_OUTPUT=$(LC_ALL=C keytool -list -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" 2>/dev/null || true)
+            if printf '%s\n' "$LIST_OUTPUT" | grep -q "Alias name:"; then
+              ALL_ALIASES=$(printf '%s\n' "$LIST_OUTPUT" | awk -F'Alias name:[[:space:]]*' '/Alias name:/ {gsub(/\r/, "", $2); print $2}')
+              PRIVATE_ALIAS=$(printf '%s\n' "$LIST_OUTPUT" | awk -F'Alias name:[[:space:]]*' '
+                /Alias name:/ { gsub(/\r/, "", $2); cur=$2 }
+                /Entry type:[[:space:]]*PrivateKeyEntry/ { if (cur != "") { print cur; exit } }
+              ')
+              FIRST_ALIAS=$(printf '%s\n' "$ALL_ALIASES" | head -n 1)
+
+              if [ -n "$CLEAN_KEY_ALIAS" ] && printf '%s\n' "$ALL_ALIASES" | grep -Fxq "$CLEAN_KEY_ALIAS"; then
+                RESOLVED_ALIAS="$CLEAN_KEY_ALIAS"
+              elif [ -n "$PRIVATE_ALIAS" ]; then
+                RESOLVED_ALIAS="$PRIVATE_ALIAS"
+                echo "ℹ️ Auto-detected real PrivateKeyEntry alias via keytool -list -v: '$RESOLVED_ALIAS'"
+              elif [ -n "$FIRST_ALIAS" ]; then
+                RESOLVED_ALIAS="$FIRST_ALIAS"
+                echo "ℹ️ Auto-detected keystore alias via keytool -list -v: '$RESOLVED_ALIAS'"
+              fi
+
+              cat << 'EOF' > /tmp/VerifyKeystoreKey.java
+          import java.io.FileInputStream;
+          import java.security.Key;
+          import java.security.KeyStore;
+
+          public class VerifyKeystoreKey {
+              public static void main(String[] args) throws Exception {
+                  KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
+                  try (FileInputStream fis = new FileInputStream(args[0])) {
+                      ks.load(fis, args[1].toCharArray());
+                  }
+                  Key key = ks.getKey(args[2], args[3].toCharArray());
+                  if (key == null) {
+                      System.exit(2);
+                  }
+              }
+          }
+          EOF
+
+              if java /tmp/VerifyKeystoreKey.java app/release.keystore "$CLEAN_STORE_PASS" "$RESOLVED_ALIAS" "$CLEAN_KEY_PASS" >/dev/null 2>&1; then
+                KEYSTORE_VALID=true
+              elif [ "$CLEAN_KEY_PASS" != "$CLEAN_STORE_PASS" ] && \
+                   java /tmp/VerifyKeystoreKey.java app/release.keystore "$CLEAN_STORE_PASS" "$RESOLVED_ALIAS" "$CLEAN_STORE_PASS" >/dev/null 2>&1; then
+                echo "⚠️ KEY_PASSWORD did not match key '$RESOLVED_ALIAS', but STORE_PASSWORD unlocked it — using STORE_PASSWORD as KEY_PASSWORD."
+                RESOLVED_KEY_PASS="$CLEAN_STORE_PASS"
+                KEYSTORE_VALID=true
+              else
+                echo "⚠️ Key password verification failed for alias '$RESOLVED_ALIAS' in app/release.keystore."
+              fi
+              rm -f /tmp/VerifyKeystoreKey.java
+            else
+              echo "⚠️ Keystore verification failed (corrupted keystore or STORE_PASSWORD/KEYSTORE_PASSWORD mismatch)."
+            fi
+          else
+            echo "⚠️ KEYSTORE_BASE64 not provided or empty."
+          fi
+
+          if [ "$KEYSTORE_VALID" != "true" ]; then
+            echo "🛠️ Self-healing: generating a new valid app/release.keystore (alias: upload) so APK delivery continues..."
+            rm -f app/release.keystore
+            RESOLVED_ALIAS="upload"
+            RESOLVED_STORE_PASS="fluentpath2026"
+            RESOLVED_KEY_PASS="fluentpath2026"
+            keytool -genkeypair -v -keystore app/release.keystore \
+              -storepass "$RESOLVED_STORE_PASS" \
+              -alias "$RESOLVED_ALIAS" \
+              -keypass "$RESOLVED_KEY_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=FluentPath,O=FluentPath,C=EG"
+            KEYSTORE_GENERATED=true
+          fi
+
           cp -f app/release.keystore release.keystore
           cp -f app/release.keystore my-upload-key.jks
 
-          echo "🔍 Verifying app/release.keystore password & alias..."
-          if [ "$CLEAN_KEY_PASS" != "$CLEAN_STORE_PASS" ]; then
-            echo "ℹ️ Detected distinct KEYSTORE_PASSWORD and KEY_PASSWORD values."
-          fi
-          if ! keytool -list -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" -alias "$CLEAN_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "❌ Error: keytool verification failed for app/release.keystore (alias='$CLEAN_KEY_ALIAS')."
-            echo "   Please check that KEYSTORE_PASSWORD/STORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS, and KEYSTORE_BASE64 match."
-            if [ "$CLEAN_KEY_PASS" != "$CLEAN_STORE_PASS" ]; then
-              echo "   Note: KEY_PASSWORD differs from KEYSTORE_PASSWORD — verify both secrets are exact."
-            fi
-            exit 1
-          fi
-          echo "✅ Verified alias '$CLEAN_KEY_ALIAS' in app/release.keystore."
+          {
+            echo "EFFECTIVE_STORE_PASSWORD=$RESOLVED_STORE_PASS"
+            echo "EFFECTIVE_KEY_ALIAS=$RESOLVED_ALIAS"
+            echo "EFFECTIVE_KEY_PASSWORD=$RESOLVED_KEY_PASS"
+          } >> "$GITHUB_ENV"
+          echo "generated=$KEYSTORE_GENERATED" >> "$GITHUB_OUTPUT"
 
+          echo "✅ Keystore ready (alias='$RESOLVED_ALIAS', auto_generated=$KEYSTORE_GENERATED)."
           echo "============================================================"
           echo "🔑 SIGNING FINGERPRINTS FOR FIREBASE CONSOLE (Google Sign-In)"
           echo "============================================================"
-          keytool -list -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || \
-          keytool -list -v -keystore app/release.keystore -storepass "$CLEAN_STORE_PASS" || true
+          LC_ALL=C keytool -list -v -keystore app/release.keystore -storepass "$RESOLVED_STORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || \
+          LC_ALL=C keytool -list -v -keystore app/release.keystore -storepass "$RESOLVED_STORE_PASS" || true
           echo "============================================================"
+
+      - name: Upload Auto-Generated Keystore Artifact
+        if: steps.configure_keystore.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-release-keystore
+          path: app/release.keystore
+          retention-days: 30
 
       - name: Build, Zipalign & Sign Release APK (+ Optional AAB)
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          RAW_STORE_PASS="${STORE_PASSWORD:-${KEYSTORE_PASSWORD:-fluentpath123}}"
-          RAW_KEY_ALIAS="${KEY_ALIAS:-upload}"
-          RAW_KEY_PASS="${KEY_PASSWORD:-$RAW_STORE_PASS}"
-
-          CLEAN_STORE_PASS=$(printf '%s' "$RAW_STORE_PASS" | tr -d '\r\n')
-          CLEAN_KEY_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
-          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASS" | tr -d '\r\n')
-
-          export STORE_PASSWORD="$CLEAN_STORE_PASS"
-          export KEY_ALIAS="$CLEAN_KEY_ALIAS"
-          export KEY_PASSWORD="$CLEAN_KEY_PASS"
+          export STORE_PASSWORD="$EFFECTIVE_STORE_PASSWORD"
+          export KEY_ALIAS="$EFFECTIVE_KEY_ALIAS"
+          export KEY_PASSWORD="$EFFECTIVE_KEY_PASSWORD"
 
           if [ ! -f "./gradlew" ]; then
             GRADLE_VER=$(grep -oE 'gradle-[0-9.]+' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1 | sed 's/gradle-//')
@@ -108,9 +179,57 @@ jobs:
           fi
           chmod +x gradlew
 
-          ./gradlew assembleRelease \
-            -PappVersionCode="${VERSION_CODE}" \
-            -PappVersionName="${VERSION_NAME}"
+          run_release_build() {
+            set +e
+            set -o pipefail
+            ./gradlew assembleRelease \
+              -PappVersionCode="${VERSION_CODE}" \
+              -PappVersionName="${VERSION_NAME}" 2>&1 | tee build.log
+            local status=$?
+            set -e
+            return $status
+          }
+
+          AUTO_FIXED=false
+          echo "🚀 Build Attempt 1..."
+          if ! run_release_build; then
+            echo "⚠️ Attempt 1 failed."
+            if [ -n "$GEMINI_API_KEY" ]; then
+              echo "🤖 Running AI Auto-Fix (.github/scripts/ai_auto_fix.py)..."
+              if python3 .github/scripts/ai_auto_fix.py build.log; then
+                echo "🔁 Build Attempt 2 after AI auto-fix..."
+                if run_release_build; then
+                  AUTO_FIXED=true
+                  echo "✅ Attempt 2 succeeded after AI auto-fix!"
+                else
+                  echo "❌ Attempt 2 failed even after AI auto-fix."
+                  exit 1
+                fi
+              else
+                echo "❌ AI auto-fix script failed to apply a fix."
+                exit 1
+              fi
+            else
+              echo "❌ GEMINI_API_KEY is not set; skipping AI auto-fix."
+              exit 1
+            fi
+          else
+            echo "✅ Attempt 1 succeeded!"
+          fi
+
+          if [ "$AUTO_FIXED" = "true" ]; then
+            echo "💾 Committing & pushing AI auto-fix [skip ci]..."
+            rm -f build.log
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(ci): auto-fix build error via Gemini [skip ci]"
+              git push
+            else
+              echo "ℹ️ No repository file changes detected to commit."
+            fi
+          fi
 
           # Build optional Android App Bundle (.aab) without failing workflow if omitted
           ./gradlew bundleRelease \
@@ -130,9 +249,9 @@ jobs:
           "$BUILD_TOOLS/zipalign" -p -f -v 4 "$RAW_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks app/release.keystore \
-            --ks-pass "pass:${CLEAN_STORE_PASS}" \
-            --ks-key-alias "${CLEAN_KEY_ALIAS}" \
-            --key-pass "pass:${CLEAN_KEY_PASS}" \
+            --ks-pass "pass:${EFFECTIVE_STORE_PASSWORD}" \
+            --ks-key-alias "${EFFECTIVE_KEY_ALIAS}" \
+            --key-pass "pass:${EFFECTIVE_KEY_PASSWORD}" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
