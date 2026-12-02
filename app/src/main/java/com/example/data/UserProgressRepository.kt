@@ -5,9 +5,8 @@ import android.util.Log
 import com.example.R
 import com.example.firebase.OperationType
 import com.example.firebase.handleFirestoreError
-import com.google.firebase.Firebase
+import com.example.firebase.safeFirebaseAuth
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,15 +34,28 @@ data class AppReleaseInfo(
 )
 
 class UserProgressRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val dbProvider: () -> FirebaseFirestore?,
+    private val authProvider: () -> FirebaseAuth? = { safeFirebaseAuth() }
 ) {
+    constructor(
+        db: FirebaseFirestore,
+        auth: FirebaseAuth
+    ) : this(dbProvider = { db }, authProvider = { auth })
+
     constructor(context: Context) : this(
-        createConfiguredFirestore(context)
+        dbProvider = { runCatching { createConfiguredFirestore(context) }.getOrNull() },
+        authProvider = { safeFirebaseAuth() }
     )
 
+    private val db: FirebaseFirestore
+        get() = dbProvider()
+            ?: throw IllegalStateException("Firebase Firestore is not configured.")
+
+    private val auth: FirebaseAuth?
+        get() = authProvider()
+
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth?.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
@@ -60,7 +72,7 @@ class UserProgressRepository(
     }
 
     suspend fun ensureUserProfileExists(displayName: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
+        val uid = auth?.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
         val docPath = "users/$uid"
         return try {
             val docRef = db.collection("users").document(uid)
@@ -107,7 +119,7 @@ class UserProgressRepository(
                     ) ?: UserProgress(
                         id = uid,
                         userId = uid,
-                        displayName = auth.currentUser?.displayName ?: "Learner"
+                        displayName = auth?.currentUser?.displayName ?: "Learner"
                     )
                 }
                 .catch { error ->
@@ -116,7 +128,7 @@ class UserProgressRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.GET, path)
                     }
                     throw error
@@ -143,7 +155,7 @@ class UserProgressRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -170,7 +182,7 @@ class UserProgressRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -191,7 +203,7 @@ class UserProgressRepository(
     }
 
     suspend fun resetProgress(): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             val userRef = db.collection("users").document(uid)
@@ -329,14 +341,14 @@ class UserProgressRepository(
     }
 
     private suspend fun updateUserFields(fields: Map<String, Any>): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             val docRef = db.collection("users").document(uid)
             docPath = docRef.path
             val snap = docRef.get().await()
             if (!snap.exists()) {
-                ensureUserProfileExists(auth.currentUser?.displayName ?: "Learner").getOrThrow()
+                ensureUserProfileExists(auth?.currentUser?.displayName ?: "Learner").getOrThrow()
             }
             docRef.update(fields).await()
             Result.success(Unit)
@@ -349,7 +361,7 @@ class UserProgressRepository(
     }
 
     suspend fun saveBookmark(entry: DictionaryEntry): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/bookmarks"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/bookmarks"
         return try {
             val uid = requireUserId()
             val docId = "word_${sanitizeDocumentId(entry.word)}"
@@ -376,7 +388,7 @@ class UserProgressRepository(
     }
 
     suspend fun removeBookmark(bookmarkId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/bookmarks/$bookmarkId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/bookmarks/$bookmarkId"
         return try {
             val uid = requireUserId()
             require(bookmarkId.isNotBlank()) { "Bookmark ID must not be blank" }
@@ -398,7 +410,7 @@ class UserProgressRepository(
         originalText: String,
         evaluation: WritingEvaluation
     ): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/writing_history"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/writing_history"
         return try {
             val uid = requireUserId()
             val docRef = db.collection("users").document(uid)
@@ -424,7 +436,7 @@ class UserProgressRepository(
     }
 
     suspend fun deleteWritingEntry(entryId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/writing_history/$entryId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/writing_history/$entryId"
         return try {
             val uid = requireUserId()
             require(entryId.isNotBlank()) { "Entry ID must not be blank" }

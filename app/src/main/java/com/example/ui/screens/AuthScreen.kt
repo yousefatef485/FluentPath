@@ -1,39 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.PersonOutline
-import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,278 +7,92 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.credentials.CredentialManager
-import com.example.R
+import com.example.data.AppSettings
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.onGoogleSignInClicked
-import com.example.ui.components.ArabicTextBlock
+import com.example.ui.theme.FluentPathTheme
 
+/**
+ * Compatibility wrapper delegating to [WelcomeScreen] with built-in CredentialManager handling.
+ */
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
-    onContinueAsGuest: () -> Unit
+    onContinueAsGuest: () -> Unit,
+    onToggleLanguage: () -> Unit = {}
 ) {
+    val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context, isPreview) {
+        if (isPreview) null else runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     var isLoading by remember { mutableStateOf(false) }
-    var autoChecking by remember { mutableStateOf(true) }
+    var autoChecking by remember { mutableStateOf(!isPreview) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = {
-                autoChecking = false
-                onAuthSuccess()
-            },
-            onUnauthenticated = {
-                autoChecking = false
-            },
-            scope = scope
-        )
-    }
-
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-        )
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                shadowElevation = 8.dp,
-                modifier = Modifier.size(92.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_fluentpath_icon),
-                    contentDescription = stringResource(R.string.cd_app_logo),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(26.dp))
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "FluentPath",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "English Mastery · A1 to C2",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                ArabicTextBlock(
-                    text = "رحلتك المتكاملة لإتقان اللغة الإنجليزية بالصوتيات والذكاء الاصطناعي",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-            }
-
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    FeatureRow(
-                        icon = Icons.Rounded.MenuBook,
-                        title = "Structured A1–C2 Curriculum & Paged Reader",
-                        subtitle = "Offline Room lessons, SM-2 spaced repetition, and synchronized audiobooks."
-                    )
-                    FeatureRow(
-                        icon = Icons.Rounded.RecordVoiceOver,
-                        title = "Full-Sentence Audio & Live Camera Translator",
-                        subtitle = "Native US/UK TTS narration, instant OCR camera overlay, and format-preserving docs."
-                    )
-                    FeatureRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "Smart AI Action Studio & Multi-Shape Themes",
-                        subtitle = "Natural language study builder, Gemini coaching, and dynamic themes."
-                    )
-                }
-            }
-
-            if (errorMessage != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("auth_error_banner")
-                ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    errorMessage = null
-                    isLoading = true
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = credentialManager,
-                        onAuthSuccess = {
-                            isLoading = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-                            isLoading = false
-                            errorMessage = msg
-                        },
-                        scope = scope
-                    )
+    LaunchedEffect(isPreview) {
+        if (!isPreview && credentialManager != null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    autoChecking = false
+                    onAuthSuccess()
                 },
-                enabled = !isLoading && !autoChecking,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("google_sign_in_button")
-            ) {
-                if (isLoading || autoChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.5.dp
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = if (autoChecking) "Checking session..." else "Signing in...",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.sign_in_with_google),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            OutlinedButton(
-                onClick = onContinueAsGuest,
-                enabled = !isLoading,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("continue_as_guest_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PersonOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.continue_as_guest),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Text(
-                text = "Your XP, streaks, bookmarks, and writing evaluations sync securely to Google Cloud — or study 100% offline as a Guest.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                onUnauthenticated = {
+                    autoChecking = false
+                },
+                scope = scope
             )
+        } else {
+            autoChecking = false
         }
     }
+
+    WelcomeScreen(
+        onGuestContinue = onContinueAsGuest,
+        onGoogleSignInClick = {
+            errorMessage = null
+            val cm = credentialManager
+            if (cm == null) {
+                errorMessage = "تعذّر تهيئة مدير بيانات الاعتماد. يرجى المتابعة كضيف حالياً."
+                return@WelcomeScreen
+            }
+            isLoading = true
+            onGoogleSignInClicked(
+                context = context,
+                credentialManager = cm,
+                onAuthSuccess = {
+                    isLoading = false
+                    onAuthSuccess()
+                },
+                onAuthError = { msg ->
+                    isLoading = false
+                    errorMessage = msg
+                },
+                scope = scope
+            )
+        },
+        onToggleLanguage = onToggleLanguage,
+        isGoogleLoading = isLoading,
+        isCheckingSession = autoChecking,
+        errorMessage = errorMessage
+    )
 }
 
+@Preview(showBackground = true, showSystemUi = true, name = "AuthScreen Wrapper")
 @Composable
-private fun FeatureRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(44.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+private fun AuthScreenPreview() {
+    FluentPathTheme(settings = AppSettings()) {
+        AuthScreen(
+            onAuthSuccess = {},
+            onContinueAsGuest = {}
+        )
     }
 }

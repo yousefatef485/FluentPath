@@ -69,14 +69,18 @@ import com.example.data.CefrLevel
 import com.example.data.CustomAiFeatureRow
 import com.example.data.SpeechAccent
 import com.example.data.room.SpacedRepetitionEntity
-import com.example.firebase.authStateFlow
+import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.configureAppCheck
+import com.example.firebase.onGoogleSignInClicked
+import com.example.firebase.safeAuthStateFlow
+import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutUser
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
 import com.example.ui.screens.AiStudioScreen
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BookReaderScreen
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.screens.CameraTranslatorScreen
 import com.example.ui.screens.CloudAdminScreen
 import com.example.ui.screens.CustomAiFeatureRunnerScreen
@@ -95,13 +99,10 @@ import com.example.ui.screens.ThemeAndIconStudioScreen
 import com.example.ui.theme.AppThemedBackground
 import com.example.ui.theme.FluentPathTheme
 import com.example.ui.theme.LocalFluentTypographyConfig
-import com.example.util.AppUpdaterManager
 import com.example.util.ErrorBoundary
 import com.example.util.GlobalErrorHandler
 import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -184,8 +185,9 @@ private fun FluentPathAppRoot(
     initialFahhemniQuery: String?,
     initialNavTarget: String?
 ) {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val initialAuthUser = remember { runCatching { safeFirebaseAuth()?.currentUser }.getOrNull() }
+    val currentUser by remember { safeAuthStateFlow() }
+        .collectAsStateWithLifecycle(initialValue = initialAuthUser)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val srsReviews by viewModel.srsReviews.collectAsStateWithLifecycle()
@@ -194,6 +196,7 @@ private fun FluentPathAppRoot(
     val savedAiCreations by viewModel.savedAiCreations.collectAsStateWithLifecycle()
     val recentStats by viewModel.recentStudyStats.collectAsStateWithLifecycle()
     val remoteFlags by viewModel.remoteFeatureFlags.collectAsStateWithLifecycle()
+    val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
     val isArUi = LocalFluentTypographyConfig.current.isArabicUi
 
     val context = LocalContext.current
@@ -221,14 +224,52 @@ private fun FluentPathAppRoot(
 
     val user = currentUser
     if (user == null && !settings.isGuestMode) {
-        AuthScreen(
-            onAuthSuccess = { },
-            onContinueAsGuest = viewModel::enterGuestMode
+        var autoChecking by remember { mutableStateOf(true) }
+        LaunchedEffect(Unit) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    autoChecking = false
+                    viewModel.setAuthLoading(false)
+                },
+                onUnauthenticated = {
+                    autoChecking = false
+                },
+                scope = scope
+            )
+        }
+        WelcomeScreen(
+            onGuestContinue = {
+                viewModel.enterGuestMode()
+            },
+            onGoogleSignInClick = {
+                viewModel.setAuthLoading(true)
+                onGoogleSignInClicked(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {
+                        viewModel.setAuthLoading(false)
+                    },
+                    onAuthError = { msg ->
+                        viewModel.setAuthError(msg)
+                    },
+                    scope = scope
+                )
+            },
+            onToggleLanguage = {
+                val next = if (isArUi) AppLanguageOption.ENGLISH else AppLanguageOption.ARABIC
+                viewModel.updateSettings { it.copy(appLanguage = next) }
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(next.tag))
+            },
+            isGoogleLoading = uiState.authLoading,
+            isCheckingSession = autoChecking,
+            errorMessage = uiState.authError
         )
         return
     }
 
-    if (!settings.hasCompletedOnboarding) {
+    if (!settings.hasCompletedOnboarding && !settings.isGuestMode) {
         OnboardingScreen(onFinishOnboarding = viewModel::completeOnboarding)
         return
     }
@@ -355,13 +396,7 @@ private fun FluentPathAppRoot(
                                 modifier = Modifier.weight(1f)
                             )
                             if (rel.downloadUrl.isNotBlank()) {
-                                TextButton(onClick = {
-                                    AppUpdaterManager.downloadAndInstallApk(
-                                        context = context,
-                                        downloadUrl = rel.downloadUrl,
-                                        versionName = rel.latestVersionName
-                                    )
-                                }) {
+                                TextButton(onClick = { viewModel.openReleaseDialogFromBanner(rel) }) {
                                     Text("تحديث وتثبيت")
                                 }
                             }
@@ -409,6 +444,8 @@ private fun FluentPathAppRoot(
                                 onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
                                 onOpenThemeStudio = { activeOverlay = ActiveOverlay.ThemeStudio },
                                 onCheckUpdates = viewModel::checkAppUpdatesNow,
+                                isCheckingUpdates = uiState.isCheckingUpdates,
+                                updateStatusMessage = uiState.updateStatusMessage,
                                 onOpenCloudAdmin = { activeOverlay = ActiveOverlay.CloudAdmin },
                                 onSyncNow = viewModel::syncNow,
                                 onExportProgressJson = viewModel::exportProgressJson,
@@ -690,6 +727,9 @@ private fun FluentPathAppRoot(
                                     settings = settings,
                                     recentStats = recentStats,
                                     dueSrsCount = dueSrsCount,
+                                    isCheckingUpdates = uiState.isCheckingUpdates,
+                                    updateStatusMessage = uiState.updateStatusMessage,
+                                    onCheckUpdates = viewModel::checkAppUpdatesNow,
                                     onOpenSettings = { activeOverlay = ActiveOverlay.Settings },
                                     onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
                                     onAwardDrillXp = { xp -> viewModel.awardPracticeXp(xp, 2) },
@@ -701,6 +741,17 @@ private fun FluentPathAppRoot(
                 }
             }
         }
+    }
+
+    uiState.githubReleaseDialog?.let { release ->
+        AppUpdateDialog(
+            release = release,
+            downloadState = updateDownloadState,
+            onUpdateAndInstall = viewModel::startGitHubUpdateDownload,
+            onOpenInstallPermissionSettings = viewModel::openInstallPermissionSettings,
+            onRetryInstallFile = viewModel::retryInstallDownloadedApk,
+            onDismiss = viewModel::dismissGitHubUpdateDialog
+        )
     }
 
     // Global Contextual "💡 فهمني" Smart Helper Sheet

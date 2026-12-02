@@ -9,38 +9,50 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 private const val AUTH_TAG = "Auth"
 
-fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-    val listener = FirebaseAuth.AuthStateListener { auth ->
-        trySend(auth.currentUser)
-    }
-    addAuthStateListener(listener)
-    awaitClose { removeAuthStateListener(listener) }
+/**
+ * Returns the default [FirebaseAuth] instance safely wrapped in [runCatching],
+ * avoiding startup crashes if Firebase / google-services.json is unconfigured.
+ */
+fun safeFirebaseAuth(): FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+
+fun safeAuthStateFlow(): Flow<FirebaseUser?> {
+    val auth = safeFirebaseAuth() ?: return flowOf(null)
+    return auth.authStateFlow()
 }
 
+fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
+    trySend(runCatching { currentUser }.getOrNull())
+    val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        trySend(runCatching { firebaseAuth.currentUser }.getOrNull())
+    }
+    runCatching { addAuthStateListener(listener) }
+    awaitClose { runCatching { removeAuthStateListener(listener) } }
+}
+
+@Suppress("DiscouragedApi")
 fun resolveDefaultWebClientId(context: Context): String? {
     return runCatching {
-        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId != 0) context.getString(resId).takeIf { it.isNotBlank() } else null
     }.getOrNull()
 }
 
@@ -51,7 +63,12 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    if (Firebase.auth.currentUser != null) {
+    val auth = safeFirebaseAuth()
+    if (auth == null) {
+        onUnauthenticated()
+        return
+    }
+    if (runCatching { auth.currentUser }.getOrNull() != null) {
         onAuthSuccess()
         return
     }
@@ -77,7 +94,7 @@ fun attemptAutoSignIn(
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(
+                auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
                 onAuthSuccess()
@@ -97,11 +114,19 @@ fun onGoogleSignInClicked(
     onAuthError: (String) -> Unit,
     scope: CoroutineScope
 ) {
+    val auth = safeFirebaseAuth()
+    if (auth == null) {
+        onAuthError(
+            "خدمة Firebase Auth غير مهيأة حالياً.\n" +
+                "يرجى مراجعة ملف google-services.json أو استخدام زر «المتابعة كضيف» حالياً."
+        )
+        return
+    }
     val clientId = resolveDefaultWebClientId(context)
     if (clientId == null) {
         onAuthError(
-            "تعذر العثور على default_web_client_id من ملف google-services.json.\n" +
-                "Missing default_web_client_id configuration."
+            "تسجيل الدخول عبر Google غير مفعّل بعد في إعدادات Firebase.\n" +
+                "يرجى تفعيل Google Sign-In في Firebase Console أو استخدام زر «المتابعة كضيف» حالياً."
         )
         return
     }
@@ -117,7 +142,7 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(
+                auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
                 onAuthSuccess()
@@ -158,7 +183,7 @@ fun signOutUser(
             } catch (e: Exception) {
                 Log.w(AUTH_TAG, "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { safeFirebaseAuth()?.signOut() }
                 onSignOutComplete()
             }
         }

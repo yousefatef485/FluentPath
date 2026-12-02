@@ -40,11 +40,13 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -120,6 +122,8 @@ fun SettingsScreen(
     onOpenFeatureStudio: () -> Unit,
     onOpenThemeStudio: () -> Unit = {},
     onCheckUpdates: () -> Unit = {},
+    isCheckingUpdates: Boolean = false,
+    updateStatusMessage: String? = null,
     onOpenCloudAdmin: () -> Unit = {},
     onSyncNow: () -> Unit,
     onExportProgressJson: () -> String,
@@ -750,9 +754,26 @@ fun SettingsScreen(
             }
             FilledTonalButton(
                 onClick = onCheckUpdates,
+                enabled = !isCheckingUpdates,
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_check_updates_btn")
             ) {
-                Text("🚀 التحقق من تحديثات التطبيق الآن (OTA)")
+                if (isCheckingUpdates) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("جاري التحقق من التحديثات…")
+                } else {
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("التحقق من التحديثات (Check for Updates)")
+                }
+            }
+            if (!updateStatusMessage.isNullOrBlank()) {
+                Text(
+                    text = updateStatusMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("settings_update_status_text")
+                )
             }
         }
 
@@ -771,18 +792,27 @@ fun SettingsScreen(
                 }
                 .testTag("settings_version_admin_card")
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "FluentPath v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (adminTapCount in 1..4) "متبقي ${5 - adminTapCount} نقرات لفتح لوحة النشر السحابي"
-                    else "100% Kotlin + Compose + Room + Firebase",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "FluentPath v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (adminTapCount in 1..4) "متبقي ${5 - adminTapCount} نقرات لفتح لوحة النشر السحابي"
+                        else "GitHub Releases Auto-Update • Kotlin + Compose",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onCheckUpdates, enabled = !isCheckingUpdates) {
+                    Text("تحديث")
+                }
             }
         }
         Spacer(modifier = Modifier.height(16.dp))

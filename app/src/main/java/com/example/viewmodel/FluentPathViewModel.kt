@@ -75,14 +75,17 @@ import com.example.data.room.SpacedRepetitionEntity
 import com.example.data.room.StudyStatsEntity
 import com.example.firebase.RemoteConfigManager
 import com.example.firebase.RemoteFeatureFlags
+import com.example.firebase.safeFirebaseAuth
 import com.example.ui.components.FahhemniRequest
 import com.example.util.DynamicIconManager
 import com.example.util.ExternalLinksHelper
+import com.example.util.GitHubAppUpdater
+import com.example.util.GitHubReleaseInfo
 import com.example.util.GlobalErrorHandler
+import com.example.util.UpdateDownloadState
 import com.example.widget.FluentPathAppWidgetProvider
-import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
@@ -128,6 +131,9 @@ data class FluentPathUiState(
     val offlineStats: OfflineDbStats = OfflineDbStats(),
     val availableVoices: List<VoiceOption> = emptyList(),
     val releaseUpdate: AppReleaseInfo? = null,
+    val githubReleaseDialog: GitHubReleaseInfo? = null,
+    val isCheckingUpdates: Boolean = false,
+    val updateStatusMessage: String? = null,
     val toastMessage: String? = null,
     // Roleplay AI Chat
     val roleplayScenario: String = "Job Interview",
@@ -187,7 +193,8 @@ data class FluentPathUiState(
 
 class FluentPathViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val auth = Firebase.auth
+    private val auth: FirebaseAuth?
+        get() = safeFirebaseAuth()
     private val progressRepo = UserProgressRepository(application)
     private val aiRepo = AiTutorRepository()
     val offlineDb = OfflineDictionaryHelper(application)
@@ -199,6 +206,8 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     val translationEngine = TranslationEngineManager(geminiRepo, offlineDb)
     val curriculumSyncManager = CurriculumSyncManager(application, roomDb)
     val localCurriculumRepo = CurriculumLocalRepository(application, roomDb, settingsStore)
+    val githubUpdater = GitHubAppUpdater(application)
+    val updateDownloadState: StateFlow<UpdateDownloadState> = githubUpdater.downloadState
 
     private val vmExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         if (throwable is CancellationException) return@CoroutineExceptionHandler
@@ -244,7 +253,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = AppSettings()
     )
 
-    private val _uiState = MutableStateFlow(FluentPathUiState(currentUser = auth.currentUser))
+    private val _uiState = MutableStateFlow(FluentPathUiState(currentUser = auth?.currentUser))
     val uiState: StateFlow<FluentPathUiState> = _uiState.asStateFlow()
 
     private var userDataJobs: List<Job> = emptyList()
@@ -273,7 +282,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                     context = getApplication(),
                     theme = s.appTheme
                 )
-                if (auth.currentUser == null && s.isGuestMode) {
+                if (auth?.currentUser == null && s.isGuestMode) {
                     _uiState.update {
                         it.copy(
                             progress = UserProgress(
@@ -295,14 +304,29 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(vmExceptionHandler) {
             val s = settingsStore.getSnapshot()
             if (s.checkAppVersionOnLaunch) {
-                val release = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
-                if (release != null) {
-                    _uiState.update { it.copy(releaseUpdate = release) }
+                val ghRelease = githubUpdater.checkLatestRelease().getOrNull()
+                if (ghRelease != null) {
+                    _uiState.update {
+                        it.copy(
+                            releaseUpdate = AppReleaseInfo(
+                                latestVersionCode = ghRelease.versionCode,
+                                latestVersionName = ghRelease.versionName,
+                                releaseNotes = ghRelease.releaseNotes,
+                                downloadUrl = ghRelease.downloadUrl
+                            ),
+                            githubReleaseDialog = ghRelease
+                        )
+                    }
+                } else {
+                    val release = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
+                    if (release != null) {
+                        _uiState.update { it.copy(releaseUpdate = release) }
+                    }
                 }
             }
             curriculumSyncManager.syncFromCloud()
         }
-        auth.currentUser?.let { onAuthenticatedUser(it) }
+        auth?.currentUser?.let { onAuthenticatedUser(it) }
     }
 
     private fun observeNetworkConnectivity() {
@@ -412,7 +436,12 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun enterGuestMode() {
         viewModelScope.launch {
-            settingsStore.update { it.copy(isGuestMode = true) }
+            settingsStore.update {
+                it.copy(
+                    isGuestMode = true,
+                    hasCompletedOnboarding = true
+                )
+            }
             showToast("مرحباً بك في وضع الضيف — بياناتك محفوظة محلياً")
         }
     }
@@ -427,7 +456,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                     guestLevel = detectedLevel.code
                 )
             }
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.updateLevel(detectedLevel)
             }
         }
@@ -435,14 +464,100 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun checkAppUpdatesNow() {
         viewModelScope.launch(vmExceptionHandler) {
-            val release = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
-            if (release != null) {
-                _uiState.update { it.copy(releaseUpdate = release) }
-                showToast("يتوفر إصدار جديد v${release.latestVersionName}!")
+            _uiState.update { it.copy(isCheckingUpdates = true, updateStatusMessage = null) }
+            val ghResult = githubUpdater.checkLatestRelease()
+            if (ghResult.isSuccess) {
+                val ghRelease = ghResult.getOrNull()
+                if (ghRelease != null) {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            githubReleaseDialog = ghRelease,
+                            releaseUpdate = AppReleaseInfo(
+                                latestVersionCode = ghRelease.versionCode,
+                                latestVersionName = ghRelease.versionName,
+                                releaseNotes = ghRelease.releaseNotes,
+                                downloadUrl = ghRelease.downloadUrl
+                            ),
+                            updateStatusMessage = "يتوفر إصدار جديد v${ghRelease.versionName} (${ghRelease.apkSizeMbFormatted})"
+                        )
+                    }
+                    showToast("يتوفر إصدار جديد v${ghRelease.versionName}!")
+                } else {
+                    val upToDateMsg = "أنت تستخدم أحدث إصدار بالفعل (v${BuildConfig.VERSION_NAME})"
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            githubReleaseDialog = null,
+                            updateStatusMessage = upToDateMsg
+                        )
+                    }
+                    showToast(upToDateMsg)
+                }
             } else {
-                showToast("أنت تستخدم أحدث إصدار من FluentPath (v${BuildConfig.VERSION_NAME})")
+                val fallbackRelease = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
+                if (fallbackRelease != null) {
+                    val mapped = GitHubReleaseInfo(
+                        tagName = "v${fallbackRelease.latestVersionName}",
+                        versionName = fallbackRelease.latestVersionName,
+                        versionCode = fallbackRelease.latestVersionCode,
+                        releaseNotes = fallbackRelease.releaseNotes.ifBlank { "تحديث جديد للتطبيق." },
+                        downloadUrl = fallbackRelease.downloadUrl,
+                        apkSizeBytes = 0L
+                    )
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            releaseUpdate = fallbackRelease,
+                            githubReleaseDialog = mapped
+                        )
+                    }
+                } else {
+                    val errMsg = ghResult.exceptionOrNull()?.localizedMessage
+                        ?: "تعذر التحقق من التحديثات حالياً. تأكد من اتصالك بالإنترنت."
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            updateStatusMessage = errMsg
+                        )
+                    }
+                    showToast(errMsg)
+                }
             }
         }
+    }
+
+    fun startGitHubUpdateDownload(release: GitHubReleaseInfo) {
+        githubUpdater.downloadAndInstall(release)
+    }
+
+    fun openInstallPermissionSettings() {
+        githubUpdater.openInstallUnknownAppsSettings()
+    }
+
+    fun retryInstallDownloadedApk() {
+        val state = updateDownloadState.value
+        if (state is UpdateDownloadState.ReadyToInstall) {
+            githubUpdater.launchApkInstaller(state.apkFile)
+        }
+    }
+
+    fun dismissGitHubUpdateDialog() {
+        if (updateDownloadState.value !is UpdateDownloadState.Downloading) {
+            _uiState.update { it.copy(githubReleaseDialog = null) }
+        }
+    }
+
+    fun openReleaseDialogFromBanner(rel: AppReleaseInfo) {
+        val info = GitHubReleaseInfo(
+            tagName = "v${rel.latestVersionName}",
+            versionName = rel.latestVersionName,
+            versionCode = rel.latestVersionCode,
+            releaseNotes = rel.releaseNotes.ifBlank { "تحسينات في الأداء وإصلاحات عامة." },
+            downloadUrl = rel.downloadUrl,
+            apkSizeBytes = 0L
+        )
+        _uiState.update { it.copy(githubReleaseDialog = info) }
     }
 
     fun setAuthLoading(loading: Boolean) {
@@ -456,7 +571,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun signOut() {
         userDataJobs.forEach { it.cancel() }
         userDataJobs = emptyList()
-        auth.signOut()
+        runCatching { auth?.signOut() }
         _uiState.update { FluentPathUiState(currentUser = null, isOnline = it.isOnline) }
     }
 
@@ -479,7 +594,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun selectLevel(level: CefrLevel) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.updateLevel(level)
             } else {
                 settingsStore.update { it.copy(guestLevel = level.code) }
@@ -489,7 +604,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun selectAccent(accent: SpeechAccent) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.updateAccent(accent)
             } else {
                 settingsStore.update { it.copy(guestAccent = accent.code) }
@@ -529,7 +644,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         val mult = remoteFeatureFlags.value.dailyBonusXpMultiplier.coerceAtLeast(1.0)
         val totalXp = (xpBonus * mult).roundToLong()
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.markLessonCompleted(_uiState.value.progress, lessonId, totalXp)
             } else {
                 settingsStore.update { s ->
@@ -544,7 +659,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun toggleWordMastered(wordId: String) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.toggleWordMastered(_uiState.value.progress, wordId)
             } else {
                 settingsStore.update { s ->
@@ -563,7 +678,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun completeReading(readingId: String) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.markReadingCompleted(_uiState.value.progress, readingId)
             } else {
                 settingsStore.update { it.copy(guestXp = it.guestXp + 20L) }
@@ -575,7 +690,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun completeSpeaking(speakingId: String) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.markSpeakingCompleted(_uiState.value.progress, speakingId)
             } else {
                 settingsStore.update { it.copy(guestXp = it.guestXp + 25L) }
@@ -589,7 +704,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         val mult = remoteFeatureFlags.value.dailyBonusXpMultiplier.coerceAtLeast(1.0)
         val total = (delta * mult).roundToLong()
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 progressRepo.awardPracticeXp(_uiState.value.progress, total)
             } else {
                 settingsStore.update { it.copy(guestXp = it.guestXp + total) }
@@ -637,7 +752,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun saveStudyNote(key: String, note: String) {
         viewModelScope.launch {
             settingsStore.saveStudyNote(key, note)
-            if (note.isNotBlank() && auth.currentUser != null) {
+            if (note.isNotBlank() && auth?.currentUser != null) {
                 progressRepo.saveBookmark(
                     DictionaryEntry(
                         word = "Note: ${key.take(40)}",
@@ -666,7 +781,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun toggleBookmark(entry: DictionaryEntry) {
         viewModelScope.launch {
-            if (auth.currentUser != null) {
+            if (auth?.currentUser != null) {
                 val existing = _uiState.value.bookmarks.firstOrNull {
                     it.word.equals(entry.word, ignoreCase = true)
                 }
@@ -693,13 +808,13 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun removeBookmark(bookmarkId: String) {
         viewModelScope.launch {
-            if (auth.currentUser != null) progressRepo.removeBookmark(bookmarkId)
+            if (auth?.currentUser != null) progressRepo.removeBookmark(bookmarkId)
         }
     }
 
     fun syncNow() {
         viewModelScope.launch(vmExceptionHandler) {
-            val uid = auth.currentUser?.uid
+            val uid = auth?.currentUser?.uid
             val res = if (uid != null) progressRepo.syncNow() else Result.success(System.currentTimeMillis())
             val curriculumRes = curriculumSyncManager.syncFromCloud()
             if (uid != null) {

@@ -87,13 +87,13 @@ jobs:
           chmod +x gradlew
 
           ./gradlew assembleRelease \
-            -PversionCode="${VERSION_CODE}" \
-            -PversionName="${VERSION_NAME}"
+            -PappVersionCode="${VERSION_CODE}" \
+            -PappVersionName="${VERSION_NAME}"
 
           # Build optional Android App Bundle (.aab) without failing workflow if omitted
           ./gradlew bundleRelease \
-            -PversionCode="${VERSION_CODE}" \
-            -PversionName="${VERSION_NAME}" || true
+            -PappVersionCode="${VERSION_CODE}" \
+            -PappVersionName="${VERSION_NAME}" || true
 
           RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           if [ -z "$RAW_APK" ]; then
@@ -139,9 +139,16 @@ jobs:
             ASSETS="FluentPath.apk FluentPath.aab"
           fi
 
-          gh release create "$TAG" $ASSETS \
-            --title "FluentPath $TAG" \
-            --notes "تطبيق FluentPath ($TAG) جاهز للتثبيت — تم التوقيع بـ v1/v2/v3 وتحسين الحجم."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $ASSETS --clobber
+            gh release edit "$TAG" \
+              --title "FluentPath $TAG" \
+              --notes "تطبيق FluentPath ($TAG) جاهز للتثبيت — تم التوقيع بـ v1/v2/v3 وتحسين الحجم."
+          else
+            gh release create "$TAG" $ASSETS \
+              --title "FluentPath $TAG" \
+              --notes "تطبيق FluentPath ($TAG) جاهز للتثبيت — تم التوقيع بـ v1/v2/v3 وتحسين الحجم."
+          fi
 
           DOWNLOAD_URL="https://github.com/yousefatef485/FluentPath/releases/download/${TAG}/FluentPath.apk"
           CLEAN_TOKEN=$(printf '%s' "$RAW_TOKEN" | tr -d '[:space:]' | sed 's/^bot//I')

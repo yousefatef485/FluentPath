@@ -16,12 +16,14 @@ android {
     applicationId = "com.englishmastery.fluentpath"
     minSdk = 24
     targetSdk = 36
-    versionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
+    versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
+        ?: (project.findProperty("versionCode") as? String)?.toIntOrNull()
         ?: System.getenv("VERSION_CODE")?.toIntOrNull()
         ?: 1
-    versionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
+    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() }
+        ?: (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
         ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
-        ?: "1.0"
+        ?: "1.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
