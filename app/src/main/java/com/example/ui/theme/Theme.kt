@@ -8,11 +8,16 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.data.AppSettings
+import com.example.data.ArabicFontOption
+import com.example.data.EnglishFontOption
 import com.example.data.ThemeMode
 
 val FluentPathShapes = Shapes(
@@ -34,11 +39,19 @@ fun FluentPathTheme(
         ThemeMode.DARK -> true
     }
 
-    val (colorScheme, isSchemeDark) = AppShapeThemeEngine.resolveCombinedColorScheme(
-        appTheme = settings.appTheme,
-        shapeTheme = settings.shapeTheme,
-        darkModeActive = useDark
-    )
+    val activeFluentStyle = remember(settings.fluentThemeStyleId) {
+        FluentThemeStyle.fromKey(settings.fluentThemeStyleId)
+    }
+
+    val (colorScheme, isSchemeDark) = if (activeFluentStyle != null) {
+        AppShapeThemeEngine.colorSchemeForStyle(activeFluentStyle)
+    } else {
+        AppShapeThemeEngine.resolveCombinedColorScheme(
+            appTheme = settings.appTheme,
+            shapeTheme = settings.shapeTheme,
+            darkModeActive = useDark
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -55,10 +68,35 @@ fun FluentPathTheme(
     val config = LocalConfiguration.current
     val currentLocale = config.locales[0]
     val isArabicUi = currentLocale?.language?.startsWith("ar", ignoreCase = true) == true
+    val context = LocalContext.current
 
-    val arabicFamily = arabicFontFamilyFor(settings.arabicFont)
-    val englishFamily = englishFontFamilyFor(settings.englishFont)
-    val primaryUiFamily = if (isArabicUi) arabicFamily else englishFamily
+    val fontChoice = remember(settings.fluentFontChoiceId) {
+        FluentFontChoice.fromKey(settings.fluentFontChoiceId)
+    }
+    val arabicFamily = when (fontChoice) {
+        FluentFontChoice.KUFIC_AND_TIMES, FluentFontChoice.ARABIC_KUFIC -> NotoKufiFamily
+        FluentFontChoice.TIMES_NEW_ROMAN -> CairoFamily
+        FluentFontChoice.SYSTEM_MODERN -> FontFamily.Default
+        null -> arabicFontFamilyFor(settings.arabicFont)
+    }
+    val englishFamily = when (fontChoice) {
+        FluentFontChoice.KUFIC_AND_TIMES, FluentFontChoice.TIMES_NEW_ROMAN -> TinosFamily
+        FluentFontChoice.ARABIC_KUFIC -> PlusJakartaFamily
+        FluentFontChoice.SYSTEM_MODERN -> FontFamily.Default
+        null -> englishFontFamilyFor(settings.englishFont)
+    }
+
+    val isKuficAndTimesActive = fontChoice == FluentFontChoice.KUFIC_AND_TIMES ||
+        (fontChoice == null && settings.arabicFont == ArabicFontOption.NOTO_KUFI && settings.englishFont == EnglishFontOption.TINOS)
+
+    val primaryUiFamily = remember(fontChoice, arabicFamily, englishFamily, isArabicUi, isKuficAndTimesActive) {
+        when {
+            isKuficAndTimesActive -> resolveKuficAndTimesFontFamily(context, isArabicUi)
+            fontChoice == FluentFontChoice.SYSTEM_MODERN -> FontFamily.Default
+            isArabicUi -> arabicFamily
+            else -> englishFamily
+        }
+    }
 
     val typoConfig = FluentTypographyConfig(
         arabicFontFamily = arabicFamily,
@@ -77,11 +115,16 @@ fun FluentPathTheme(
         lineMult = settings.lineSpacingPreset.multiplier
     )
 
-    val activeShapes = AppShapeThemeEngine.shapesFor(settings.shapeTheme)
+    val activeShapes = if (activeFluentStyle != null) {
+        AppShapeThemeEngine.shapesForStyle(activeFluentStyle)
+    } else {
+        AppShapeThemeEngine.shapesFor(settings.shapeTheme)
+    }
 
     CompositionLocalProvider(
         LocalFluentTypographyConfig provides typoConfig,
-        LocalShapeTheme provides settings.shapeTheme
+        LocalShapeTheme provides settings.shapeTheme,
+        LocalFluentThemeStyle provides activeFluentStyle
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

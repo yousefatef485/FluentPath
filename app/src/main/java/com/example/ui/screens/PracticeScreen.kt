@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,13 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
@@ -39,7 +34,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -50,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,31 +51,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.audio.CommuteAudioItem
 import com.example.audio.CommuteAudioService
 import com.example.audio.PronunciationScorer
-import com.example.audio.SoundHapticsManager
 import com.example.audio.SpeakingEvaluationResult
 import com.example.audio.VoiceRecognizerController
 import com.example.data.AppSettings
 import com.example.data.CefrLevel
 import com.example.data.CurriculumData
 import com.example.data.DictionaryEntry
+import com.example.data.ImmersionMood
 import com.example.data.SpeechAccent
 import com.example.data.UserProgress
+import com.example.data.VoicePersona
 import com.example.data.WordBookmark
-import com.example.data.room.SpacedRepetitionEntity
-import com.example.ui.components.ArabicTextBlock
+import com.example.data.room.CachedWikiEntity
+import com.example.data.room.CachedWordEntity
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.DictionaryEntrySheet
 import com.example.ui.components.EnglishLtrBlock
@@ -90,29 +81,26 @@ import com.example.ui.components.EnglishText
 import com.example.ui.components.FahhemniChipButton
 import com.example.ui.components.PronunciationCoachCard
 import com.example.ui.components.VoicePersonaBar
-import com.example.ui.theme.PhoneticTextStyle
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @Composable
 fun PracticeScreen(
     progress: UserProgress,
     settings: AppSettings,
     bookmarks: List<WordBookmark>,
-    srsReviews: List<SpacedRepetitionEntity> = emptyList(),
-    dueSrsCount: Int = 0,
-    soundHaptics: SoundHapticsManager,
     onSpeak: (String) -> Unit,
     onSpeakWithRate: (String, Float) -> Unit = { text, _ -> onSpeak(text) },
-    onReviewSrs: (SpacedRepetitionEntity, Int) -> Unit = { _, _ -> },
+    onStartDailyImmersion: (ImmersionMood) -> Unit = {},
+    onRecordContextWordSilently: (String, DictionaryEntry?) -> Unit = { _, _ -> },
     onRequestAiPronunciationTip: suspend (String, String, List<String>) -> String = { _, _, _ -> "" },
-    onToggleWordMastered: (String) -> Unit,
     onCompleteReading: (String) -> Unit,
     onCompleteSpeaking: (String) -> Unit,
     onToggleBookmark: (DictionaryEntry) -> Unit,
     onLookupWordOffline: suspend (String) -> DictionaryEntry?,
-    onSelectVoicePersona: (com.example.data.VoicePersona) -> Unit,
-    onOpenFahhemni: (String, String) -> Unit
+    onSelectVoicePersona: (VoicePersona) -> Unit,
+    onOpenFahhemni: (String, String) -> Unit,
+    onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val activeLevel = CefrLevel.fromCode(progress.currentLevel)
@@ -124,7 +112,7 @@ fun PracticeScreen(
                 selected = activeTab == 0,
                 onClick = { activeTab = 0 },
                 text = { Text(stringResource(R.string.practice_flashcards)) },
-                modifier = Modifier.testTag("practice_tab_flashcards")
+                modifier = Modifier.testTag("practice_tab_immersion")
             )
             Tab(
                 selected = activeTab == 1,
@@ -141,35 +129,28 @@ fun PracticeScreen(
         }
 
         when (activeTab) {
-            0 -> SwipeFlashcardsTab(
+            0 -> ContextImmersionTab(
                 progress = progress,
                 settings = settings,
-                srsReviews = srsReviews,
-                dueSrsCount = dueSrsCount,
-                soundHaptics = soundHaptics,
-                onSpeak = onSpeak,
-                onReviewSrs = onReviewSrs,
-                onToggleMastered = onToggleWordMastered,
-                onToggleBookmark = onToggleBookmark,
-                onSelectVoicePersona = onSelectVoicePersona,
-                onOpenFahhemni = onOpenFahhemni
+                onStartDailyImmersion = onStartDailyImmersion,
+                onSelectVoicePersona = onSelectVoicePersona
             )
             1 -> ReadingLookupTab(
                 level = activeLevel,
                 accent = accent,
-                progress = progress,
                 bookmarks = bookmarks,
                 onSpeak = onSpeak,
                 onCompleteReading = onCompleteReading,
                 onToggleBookmark = onToggleBookmark,
                 onLookupWordOffline = onLookupWordOffline,
-                onOpenFahhemni = onOpenFahhemni
+                onRecordContextWordSilently = onRecordContextWordSilently,
+                onOpenFahhemni = onOpenFahhemni,
+                onLookupGlobalWord = onLookupGlobalWord,
+                onLookupWikipedia = onLookupWikipedia
             )
             2 -> SpeakingDrillTab(
                 level = activeLevel,
                 settings = settings,
-                progress = progress,
-                onSpeak = onSpeak,
                 onSpeakWithRate = onSpeakWithRate,
                 onRequestAiPronunciationTip = onRequestAiPronunciationTip,
                 onCompleteSpeaking = onCompleteSpeaking
@@ -179,66 +160,145 @@ fun PracticeScreen(
 }
 
 @Composable
-private fun SwipeFlashcardsTab(
+private fun ContextImmersionTab(
     progress: UserProgress,
     settings: AppSettings,
-    srsReviews: List<SpacedRepetitionEntity>,
-    dueSrsCount: Int,
-    soundHaptics: SoundHapticsManager,
-    onSpeak: (String) -> Unit,
-    onReviewSrs: (SpacedRepetitionEntity, Int) -> Unit,
-    onToggleMastered: (String) -> Unit,
-    onToggleBookmark: (DictionaryEntry) -> Unit,
-    onSelectVoicePersona: (com.example.data.VoicePersona) -> Unit,
-    onOpenFahhemni: (String, String) -> Unit
+    onStartDailyImmersion: (ImmersionMood) -> Unit,
+    onSelectVoicePersona: (VoicePersona) -> Unit
 ) {
     val context = LocalContext.current
-    val view = LocalView.current
     val commuteState by CommuteAudioService.state.collectAsState()
-
-    var selectedDeckIdx by remember { mutableIntStateOf(0) }
-    val deck = CurriculumData.vocabDecks[selectedDeckIdx]
-    var cardIndex by remember(deck.id) { mutableIntStateOf(0) }
-    var flipped by remember(deck.id, cardIndex) { mutableStateOf(false) }
-    var dragOffsetX by remember(deck.id, cardIndex) { mutableFloatStateOf(0f) }
-
-    val word = deck.words[cardIndex % deck.words.size]
-    val isMastered = progress.masteredWordIds.contains(word.id)
+    var selectedMood by remember(settings.preferredImmersionMood) {
+        mutableStateOf(ImmersionMood.fromId(settings.preferredImmersionMood))
+    }
+    var selectedTrackIdx by remember { mutableIntStateOf(0) }
+    val audioTrack = CurriculumData.vocabDecks[selectedTrackIdx]
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Background Audio Commute Mode Card
+        // Contextual Story & Dialogue Immersion Card (Zero Flashcards)
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.68f)
+            ),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("practice_immersion_card")
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.commute_mode_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.AutoStories,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column {
                         Text(
-                            text = if (commuteState.isRunning) "${commuteState.currentEnglish} — ${commuteState.currentArabic}"
-                            else stringResource(R.string.commute_mode_subtitle),
-                            style = MaterialTheme.typography.bodySmall
+                            text = "التعلّم بالسياق والمحادثة التفاعلية",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "استمع، أكمل الحوار، ومارس 3 تبادلات قصيرة — الكلمات التي تترجمها أثناء القراءة تدخل تلقائياً في القصص القادمة.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
                     }
                 }
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ImmersionMood.entries.forEach { mood ->
+                        FilterChip(
+                            selected = selectedMood == mood,
+                            onClick = { selectedMood = mood },
+                            label = { Text("${mood.emoji} ${mood.labelAr}") }
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { onStartDailyImmersion(selectedMood) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("practice_start_immersion_btn")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.daily_immersion_cta))
+                }
+            }
+        }
+
+        // Background Audio Commute Mode Card
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.commute_mode_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (commuteState.isRunning) {
+                                "${commuteState.currentEnglish} — ${commuteState.currentArabic}"
+                            } else {
+                                stringResource(R.string.commute_mode_subtitle)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CurriculumData.vocabDecks.forEachIndexed { idx, deck ->
+                        FilterChip(
+                            selected = selectedTrackIdx == idx,
+                            onClick = { selectedTrackIdx = idx },
+                            label = { Text("${deck.category} (${deck.levelRange})") }
+                        )
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!commuteState.isRunning) {
                         Button(
                             onClick = {
-                                val items = deck.words.map { CommuteAudioItem(it.word, it.arabicMeaning, it.example) }
+                                val items = audioTrack.words.map {
+                                    CommuteAudioItem(it.word, it.arabicMeaning, it.example)
+                                }
                                 CommuteAudioService.start(context, items, progress.accent)
                             },
-                            modifier = Modifier.testTag("start_commute_audio_btn")
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("start_commute_audio_btn")
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -246,230 +306,28 @@ private fun SwipeFlashcardsTab(
                         }
                     } else {
                         FilledTonalButton(onClick = { CommuteAudioService.togglePause(context) }) {
-                            Icon(if (commuteState.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null)
+                            Icon(
+                                if (commuteState.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                contentDescription = null
+                            )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(if (commuteState.isPaused) R.string.play else R.string.pause))
                         }
                         FilledTonalButton(onClick = { CommuteAudioService.skipNext(context) }) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = null)
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next))
                         }
                         OutlinedButton(onClick = { CommuteAudioService.stop(context) }) {
-                            Icon(Icons.Rounded.Stop, contentDescription = null)
+                            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop))
                         }
                     }
                 }
             }
         }
 
-        VoicePersonaBar(selectedPersona = settings.voicePersona, onSelectPersona = onSelectVoicePersona)
-
-        // Deck Selector
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CurriculumData.vocabDecks.forEachIndexed { idx, d ->
-                FilterChip(
-                    selected = selectedDeckIdx == idx,
-                    onClick = { selectedDeckIdx = idx },
-                    label = { Text("${d.category} (${d.levelRange})") }
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.swipe_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        VoicePersonaBar(
+            selectedPersona = settings.voicePersona,
+            onSelectPersona = onSelectVoicePersona
         )
-
-        // Swipeable Flashcard
-        Card(
-            onClick = { flipped = !flipped },
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(
-                width = if (dragOffsetX > 40f || dragOffsetX < -40f) 2.5.dp else 1.dp,
-                color = when {
-                    dragOffsetX > 40f -> MaterialTheme.colorScheme.primary
-                    dragOffsetX < -40f -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.outlineVariant
-                }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
-                .pointerInput(word.id) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            if (dragOffsetX > 130f) {
-                                if (!isMastered) onToggleMastered(word.id)
-                                soundHaptics.playCorrect(settings.sfxEnabled, view)
-                                cardIndex = (cardIndex + 1) % deck.words.size
-                            } else if (dragOffsetX < -130f) {
-                                soundHaptics.playError(settings.sfxEnabled, view)
-                                cardIndex = (cardIndex + 1) % deck.words.size
-                            }
-                            dragOffsetX = 0f
-                        },
-                        onHorizontalDrag = { _, dragAmount ->
-                            dragOffsetX = (dragOffsetX + dragAmount).coerceIn(-240f, 240f)
-                        }
-                    )
-                }
-                .testTag("swipeable_flashcard")
-        ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("${(cardIndex % deck.words.size) + 1} / ${deck.words.size}", style = MaterialTheme.typography.labelMedium)
-                    if (isMastered) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Mastered", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    AudioSpeakButton(speaking = false, onClick = { onSpeak(word.word) })
-                }
-
-                EnglishText(
-                    text = word.word,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                if (settings.showIpa && word.phonetic.isNotBlank()) {
-                    EnglishLtrBlock {
-                        Text(word.phonetic, style = PhoneticTextStyle, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                if (flipped) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ArabicTextBlock(word.arabicMeaning, isTitle = true, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                EnglishText(word.example, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                AudioSpeakButton(speaking = false, onClick = { onSpeak(word.example) })
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        text = "اضغط على البطاقة لإظهار المعنى والمثال",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = {
-                            cardIndex = (cardIndex + 1) % deck.words.size
-                        },
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Again")
-                    }
-                    Button(
-                        onClick = {
-                            if (!isMastered) onToggleMastered(word.id)
-                            soundHaptics.playCorrect(settings.sfxEnabled, view)
-                            cardIndex = (cardIndex + 1) % deck.words.size
-                        },
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Easy / Master")
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = {
-                        onToggleBookmark(DictionaryEntry(word.word, word.phonetic, word.arabicMeaning, word.example, word.category))
-                    }) {
-                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.save))
-                    }
-                    FahhemniChipButton(onClick = { onOpenFahhemni(word.word, word.example) })
-                }
-            }
-        }
-
-        // SM-2 Spaced Repetition Review Queue (Room)
-        val nowMs = remember(srsReviews) { System.currentTimeMillis() }
-        val dueCards = remember(srsReviews, nowMs) {
-            val due = srsReviews.filter { it.nextReviewEpochMs <= nowMs }
-            if (due.isNotEmpty()) due else srsReviews.take(10)
-        }
-        val activeSrs = dueCards.firstOrNull()
-        if (activeSrs != null) {
-            var showSrsMeaning by remember(activeSrs.wordId) { mutableStateOf(false) }
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().testTag("sm2_review_queue_card")
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "🧠 جدول المراجعة المتباعدة (SM-2) · مستحق: $dueSrsCount",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        AudioSpeakButton(speaking = false, onClick = { onSpeak(activeSrs.word) })
-                    }
-                    EnglishText(activeSrs.word, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (activeSrs.phonetic.isNotBlank()) {
-                        Text(activeSrs.phonetic, style = PhoneticTextStyle, color = MaterialTheme.colorScheme.primary)
-                    }
-                    if (!showSrsMeaning) {
-                        OutlinedButton(onClick = { showSrsMeaning = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("إظهار الترجمة والمثال")
-                        }
-                    } else {
-                        ArabicTextBlock(activeSrs.arabicMeaning, isTitle = true)
-                        if (activeSrs.exampleEn.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                EnglishText(activeSrs.exampleEn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                AudioSpeakButton(speaking = false, onClick = { onSpeak(activeSrs.exampleEn) })
-                            }
-                        }
-                        Text("قيّم تذكرك للجدولة الذكية:", style = MaterialTheme.typography.labelSmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 1) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("أعدها", maxLines = 1) }
-                            FilledTonalButton(
-                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 3) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("صعبة", maxLines = 1) }
-                            Button(
-                                onClick = { showSrsMeaning = false; onReviewSrs(activeSrs, 5) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("أتقنتها", maxLines = 1) }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -478,13 +336,15 @@ private fun SwipeFlashcardsTab(
 private fun ReadingLookupTab(
     level: CefrLevel,
     accent: SpeechAccent,
-    progress: UserProgress,
     bookmarks: List<WordBookmark>,
     onSpeak: (String) -> Unit,
     onCompleteReading: (String) -> Unit,
     onToggleBookmark: (DictionaryEntry) -> Unit,
     onLookupWordOffline: suspend (String) -> DictionaryEntry?,
-    onOpenFahhemni: (String, String) -> Unit
+    onRecordContextWordSilently: (String, DictionaryEntry?) -> Unit,
+    onOpenFahhemni: (String, String) -> Unit,
+    onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
 ) {
     val scope = rememberCoroutineScope()
     val items = remember(level) {
@@ -507,11 +367,20 @@ private fun ReadingLookupTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EnglishText(item.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            EnglishText(
+                item.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
             AudioSpeakButton(speaking = false, onClick = { onSpeak(item.text) })
         }
 
-        Text("اضغط على أي كلمة في النص لترجمتها فوراً من القاموس المحلي:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            text = "اضغط على أي كلمة في النص لترجمتها فوراً — وستظهر لاحقاً داخل قصصك اليومية تلقائياً:",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
 
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -520,7 +389,10 @@ private fun ReadingLookupTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             EnglishLtrBlock(modifier = Modifier.padding(14.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     item.text.split(Regex("\\s+")).forEach { token ->
                         Surface(
                             onClick = {
@@ -532,6 +404,7 @@ private fun ReadingLookupTab(
                                         example = item.text.take(140),
                                         category = "Reading"
                                     )
+                                    onRecordContextWordSilently(found.word, found)
                                     activeLookup = found
                                 }
                             },
@@ -571,7 +444,9 @@ private fun ReadingLookupTab(
                                 if (oIdx == item.answerIndex) onCompleteReading(item.id)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     ) { Text("$prefix$opt") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -593,7 +468,9 @@ private fun ReadingLookupTab(
             onDismiss = { activeLookup = null },
             onSpeak = onSpeak,
             onToggleBookmark = { onToggleBookmark(entry) },
-            onOpenFahhemni = { onOpenFahhemni(entry.word, item.text) }
+            onOpenFahhemni = { onOpenFahhemni(entry.word, item.text) },
+            onLookupGlobalWord = onLookupGlobalWord,
+            onLookupWikipedia = onLookupWikipedia
         )
     }
 }
@@ -602,8 +479,6 @@ private fun ReadingLookupTab(
 private fun SpeakingDrillTab(
     level: CefrLevel,
     settings: AppSettings,
-    progress: UserProgress,
-    onSpeak: (String) -> Unit,
     onSpeakWithRate: (String, Float) -> Unit,
     onRequestAiPronunciationTip: suspend (String, String, List<String>) -> String,
     onCompleteSpeaking: (String) -> Unit
@@ -695,7 +570,12 @@ private fun SpeakingDrillTab(
         }
         errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
-        OutlinedButton(onClick = { idx = (idx + 1) % prompts.size }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        OutlinedButton(
+            onClick = { idx = (idx + 1) % prompts.size },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
             Text(stringResource(R.string.next))
         }
     }

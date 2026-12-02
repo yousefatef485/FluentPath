@@ -28,6 +28,7 @@
     </queries>
 
     <application
+        android:name=".FluentPathApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -53,15 +54,19 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.MyApplication"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
 
-        <!-- Dynamic Launcher Icons (<activity-alias> switched via DynamicIconManager) -->
+        <!-- Dynamic Live Launcher Icons (8 <activity-alias> switched via LiveIconManager) -->
         <activity-alias
             android:name=".MainActivityDefault"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/ic_launcher_default"
+            android:roundIcon="@mipmap/ic_launcher_default"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -71,11 +76,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".MainActivityStone"
+            android:name=".MainActivitySky"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_stone"
-            android:roundIcon="@drawable/ic_launcher_stone"
+            android:icon="@mipmap/ic_launcher_sky"
+            android:roundIcon="@mipmap/ic_launcher_sky"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -85,11 +90,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".MainActivityRiver"
+            android:name=".MainActivityEmerald"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_river"
-            android:roundIcon="@drawable/ic_launcher_river"
+            android:icon="@mipmap/ic_launcher_emerald"
+            android:roundIcon="@mipmap/ic_launcher_emerald"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -99,11 +104,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".MainActivityCrystal"
+            android:name=".MainActivityCyan"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_crystal"
-            android:roundIcon="@drawable/ic_launcher_crystal"
+            android:icon="@mipmap/ic_launcher_cyan"
+            android:roundIcon="@mipmap/ic_launcher_cyan"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -113,11 +118,53 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".MainActivityGold"
+            android:name=".MainActivityPurple"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_gold"
-            android:roundIcon="@drawable/ic_launcher_gold"
+            android:icon="@mipmap/ic_launcher_purple"
+            android:roundIcon="@mipmap/ic_launcher_purple"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityCopper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_copper"
+            android:roundIcon="@mipmap/ic_launcher_copper"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivitySand"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sand"
+            android:roundIcon="@mipmap/ic_launcher_sand"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityMinimal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_minimal"
+            android:roundIcon="@mipmap/ic_launcher_minimal"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>

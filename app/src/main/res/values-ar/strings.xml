@@ -36,7 +36,7 @@
     <string name="show_arabic_toggle">عرض الترجمة العربية</string>
     <string name="hide_arabic_toggle">إخفاء الترجمة العربية</string>
     <string name="offline_banner_title">وضع عدم الاتصال نشط</string>
-    <string name="offline_banner_desc">القاموس الشامل والكتب والبطاقات والنطق تعمل 100% بدون إنترنت. اتصل بالإنترنت لميزات الذكاء الاصطناعي.</string>
+    <string name="offline_banner_desc">القاموس الشامل والكتب وقصص الانغماس والنطق تعمل 100% بدون إنترنت. اتصل بالإنترنت لميزات الذكاء الاصطناعي.</string>
 
     <!-- Content Descriptions -->
     <string name="cd_app_logo">شعار FluentPath</string>
@@ -51,8 +51,13 @@
     <string name="cd_language_switch">تغيير لغة التطبيق</string>
     <string name="cd_typography">فتح إعدادات الخط والقراءة</string>
 
-    <!-- Learn Screen & Daily Challenge -->
+    <!-- Learn Screen & Daily Immersion -->
     <string name="learn_header_title">مسارك التعليمي</string>
+    <string name="daily_immersion_hero_title">جلسة اليوم • 4 دقائق</string>
+    <string name="daily_immersion_hero_subtitle">استمع واقرأ في السياق، أكمل الحوار، ومارس 3 تبادلات هادئة بدون بطاقات حفظ</string>
+    <string name="daily_immersion_cta">ابدأ جلسة اليوم (4 دقائق)</string>
+    <string name="quick_audio_library">المكتبة الصوتية</string>
+    <string name="quick_translator">المترجم</string>
     <string name="daily_challenge_title">تحدي الـ 3 دقائق اليومي</string>
     <string name="daily_challenge_subtitle">5 أسئلة سريعة متنوعة · اربح نقاط مضاعفة</string>
     <string name="daily_challenge_start">ابدأ التحدي</string>
@@ -65,10 +70,10 @@
     <string name="notes_saved_status">تم حفظ الملاحظة ومزامنتها</string>
 
     <!-- Practice & Commute Mode -->
-    <string name="practice_flashcards">البطاقات</string>
+    <string name="practice_flashcards">الانغماس</string>
     <string name="practice_reading">القراءة</string>
     <string name="practice_speaking">المحادثة</string>
-    <string name="swipe_hint">اسحب يميناً = أتقنتها  ·  اسحب يساراً = أعدها</string>
+    <string name="swipe_hint">استمع في السياق وتدرّب بهدوء</string>
     <string name="commute_mode_title">وضع المواصلات (استماع في الخلفية)</string>
     <string name="commute_mode_subtitle">تشغيل مستمر للكلمات بالإنجليزية ثم معناها بالعربية حتى مع إغلاق الشاشة</string>
     <string name="commute_mode_start">تشغيل وضع المواصلات</string>
@@ -157,7 +162,7 @@
     <string name="settings_voice_persona">شخصية المعلم الصوتي</string>
     <string name="settings_speech_speed">سرعة النطق</string>
     <string name="settings_preview_voice">جرب الصوت</string>
-    <string name="settings_autoplay_audio">تشغيل النطق تلقائياً في البطاقات</string>
+    <string name="settings_autoplay_audio">تشغيل النطق تلقائياً في الجلسات</string>
     <string name="settings_recognition_dialect">لهجة التعرف على الصوت</string>
     <string name="settings_sfx_haptics">المؤثرات الصوتية والاهتزاز</string>
     <string name="settings_section_appearance">استوديو الثيمات والخطوط</string>

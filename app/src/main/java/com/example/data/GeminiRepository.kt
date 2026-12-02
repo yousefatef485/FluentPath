@@ -1,24 +1,28 @@
 package com.example.data
 
 import android.util.Log
+import com.example.BuildConfig
 import com.example.data.room.GeneratedMiniLessonEntity
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.FunctionDeclaration
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.UUID
 
 private const val GEMINI_REPO_TAG = "GeminiRepository"
-private const val GEMINI_MODEL = "gemini-3.8-flash"
+private const val GEMINI_REST_BASE =
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 private const val TIMEOUT_MS = 60_000L
+private const val PLACEHOLDER_KEY = "your_api_key_here"
+
+class MissingGeminiApiKeyException :
+    IllegalStateException("يرجى إضافة مفتاح Gemini API أولاً لتشغيل الميزة مباشرة.")
 
 data class SmartFlashcard(
     val word: String,
@@ -97,142 +101,139 @@ data class ChapterQuizBundle(
     val questions: List<SmartQuizQuestion>
 )
 
-class GeminiRepository {
+/**
+ * Direct REST Gemini 2.5 Flash client via [HttpURLConnection].
+ * Completely decoupled from FirebaseApp / FirebaseVertexAI so Guest Mode and
+ * Smart Studio run independently using either a user-saved DataStore API key or
+ * [BuildConfig.GEMINI_API_KEY].
+ */
+class GeminiRepository(
+    private val userApiKeyProvider: suspend () -> String = { "" }
+) {
 
-    private val plainModel by lazy {
-        Firebase.ai.generativeModel(modelName = GEMINI_MODEL)
+    suspend fun resolveEffectiveApiKey(overrideKey: String = ""): String {
+        val candidates = listOf(
+            overrideKey.trim(),
+            runCatching { userApiKeyProvider().trim() }.getOrDefault(""),
+            runCatching { BuildConfig.GEMINI_API_KEY.trim() }.getOrDefault("")
+        )
+        return candidates.firstOrNull { key ->
+            key.isNotBlank() && !key.equals(PLACEHOLDER_KEY, ignoreCase = true)
+        }.orEmpty()
     }
 
-    private fun jsonModel(schema: Schema) = Firebase.ai.generativeModel(
-        modelName = GEMINI_MODEL,
-        generationConfig = generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = schema
+    private suspend fun callGeminiRest(
+        prompt: String,
+        expectJson: Boolean,
+        timeoutMs: Long = TIMEOUT_MS,
+        apiKeyOverride: String = ""
+    ): String {
+        val apiKey = resolveEffectiveApiKey(apiKeyOverride)
+        if (apiKey.isBlank()) {
+            throw MissingGeminiApiKeyException()
         }
-    )
 
-    private val applyAppActionTool by lazy {
-        FunctionDeclaration(
-            name = "apply_app_action",
-            description = "Directly execute an app preference or UI configuration command requested by the user.",
-            parameters = mapOf(
-                "actionKey" to Schema.enumeration(
-                    values = listOf(
-                        "set_dark_mode",
-                        "set_light_mode",
-                        "set_font_size",
-                        "set_speech_speed",
-                        "toggle_silent_mode",
-                        "set_shape_theme"
-                    ),
-                    description = "The setting action to perform in the app."
-                ),
-                "actionValue" to Schema.string(
-                    description = "Value for the action (e.g. 'true', 'false', '20', '0.75', '1.0', '1.25', 'stone', 'river', 'crystal', 'nature', 'obsidian_gold', 'classic')."
-                ),
-                "summaryAr" to Schema.string(description = "Arabic confirmation message explaining what setting changed.")
-            )
-        )
+        return withTimeout(timeoutMs) {
+            withContext(Dispatchers.IO) {
+                val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+                val endpoint = "$GEMINI_REST_BASE?key=$encodedKey"
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 15_000
+                        readTimeout = timeoutMs.toInt().coerceAtLeast(15_000)
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    }
+
+                    val generationConfig = JSONObject().apply {
+                        put("temperature", if (expectJson) 0.2 else 0.4)
+                        if (expectJson) {
+                            put("responseMimeType", "application/json")
+                        }
+                    }
+
+                    val body = JSONObject().apply {
+                        put(
+                            "contents",
+                            JSONArray().put(
+                                JSONObject().apply {
+                                    put("role", "user")
+                                    put(
+                                        "parts",
+                                        JSONArray().put(JSONObject().put("text", prompt))
+                                    )
+                                }
+                            )
+                        )
+                        put("generationConfig", generationConfig)
+                    }.toString()
+
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                        writer.write(body)
+                    }
+
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        val errText = runCatching {
+                            conn.errorStream?.bufferedReader()?.use { it.readText() }
+                        }.getOrNull().orEmpty()
+                        val apiMessage = runCatching {
+                            JSONObject(errText).optJSONObject("error")?.optString("message")
+                        }.getOrNull().orEmpty()
+                        val readable = apiMessage.ifBlank { "HTTP $code" }
+                        throw IllegalStateException("خطأ من Gemini API: $readable")
+                    }
+
+                    val responseText = conn.inputStream.bufferedReader().use { it.readText() }
+                    extractCandidateText(responseText)
+                } finally {
+                    conn?.disconnect()
+                }
+            }
+        }
     }
 
-    private val smartStudioSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "actionType" to Schema.enumeration(
-                    values = listOf(
-                        "CUSTOM_FLASHCARDS",
-                        "INTERACTIVE_QUIZ",
-                        "AUDIO_STORY",
-                        "STUDY_PLAN",
-                        "ROLEPLAY_SCENARIO",
-                        "APP_ACTION"
-                    ),
-                    description = "Best matching interactive output type for the user request."
-                ),
-                "titleEn" to Schema.string(description = "Concise English title."),
-                "titleAr" to Schema.string(description = "Concise Arabic title."),
-                "level" to Schema.string(description = "CEFR level A1-C2."),
-                "flashcards" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "word" to Schema.string(),
-                            "phonetic" to Schema.string(),
-                            "arabic" to Schema.string(),
-                            "exampleEn" to Schema.string()
-                        )
-                    )
-                ),
-                "questions" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "question" to Schema.string(),
-                            "options" to Schema.array(Schema.string()),
-                            "answerIndex" to Schema.integer(),
-                            "explanationArabic" to Schema.string()
-                        )
-                    )
-                ),
-                "storyEn" to Schema.string(description = "Full English audio story or article if AUDIO_STORY."),
-                "storyAr" to Schema.string(description = "Full Arabic translation if AUDIO_STORY."),
-                "planSteps" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "dayLabel" to Schema.string(),
-                            "taskEn" to Schema.string(),
-                            "taskAr" to Schema.string()
-                        )
-                    )
-                ),
-                "roleplayCategory" to Schema.string(),
-                "starterPrompt" to Schema.string(),
-                "actionKey" to Schema.string(),
-                "actionValue" to Schema.string(),
-                "summaryAr" to Schema.string()
-            ),
-            optionalProperties = listOf(
-                "flashcards", "questions", "storyEn", "storyAr",
-                "planSteps", "roleplayCategory", "starterPrompt",
-                "actionKey", "actionValue", "summaryAr"
-            )
-        )
+    private fun extractCandidateText(rawResponseJson: String): String {
+        val root = JSONObject(rawResponseJson)
+        val candidates = root.optJSONArray("candidates")
+            ?: throw IllegalStateException("Empty candidates from Gemini API")
+        if (candidates.length() == 0) {
+            throw IllegalStateException("No candidate response returned by Gemini API")
+        }
+        val parts = candidates.getJSONObject(0)
+            .optJSONObject("content")
+            ?.optJSONArray("parts")
+            ?: throw IllegalStateException("Missing response parts from Gemini API")
+
+        val sb = StringBuilder()
+        for (i in 0 until parts.length()) {
+            val partText = parts.optJSONObject(i)?.optString("text").orEmpty()
+            if (partText.isNotEmpty()) sb.append(partText)
+        }
+        return sb.toString().trim()
     }
 
-    private val miniLessonSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "titleEn" to Schema.string(),
-                "titleAr" to Schema.string(),
-                "storyEn" to Schema.string(description = "Short 2-paragraph targeted English story illustrating the grammar/vocab rule."),
-                "storyAr" to Schema.string(description = "Arabic translation of the story."),
-                "questions" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "question" to Schema.string(),
-                            "options" to Schema.array(Schema.string()),
-                            "answerIndex" to Schema.integer(),
-                            "explanationArabic" to Schema.string()
-                        )
-                    )
-                )
-            )
-        )
+    private fun cleanJsonFence(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("```")) return trimmed
+        return trimmed
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
     }
 
-    private val chapterQuizSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "questions" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "question" to Schema.string(),
-                            "options" to Schema.array(Schema.string()),
-                            "answerIndex" to Schema.integer(),
-                            "explanationArabic" to Schema.string()
-                        )
-                    )
-                )
-            )
-        )
+    suspend fun generateRawJsonPrompt(prompt: String, timeoutMs: Long = 28_000L): String? {
+        return try {
+            cleanJsonFence(callGeminiRest(prompt = prompt, expectJson = true, timeoutMs = timeoutMs))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(GEMINI_REPO_TAG, "generateRawJsonPrompt fallback: ${e.message}")
+            null
+        }
     }
 
     suspend fun translateContextual(englishText: String): Result<String> {
@@ -245,8 +246,8 @@ class GeminiRepository {
                 Text:
                 "$cleaned"
             """.trimIndent()
-            val response = withTimeout(25_000L) { plainModel.generateContent(prompt) }
-            Result.success(response.text?.trim().orEmpty().ifBlank { cleaned })
+            val text = callGeminiRest(prompt = prompt, expectJson = false, timeoutMs = 25_000L)
+            Result.success(text.ifBlank { cleaned })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -263,8 +264,8 @@ class GeminiRepository {
                 Content:
                 ${chapterBody.take(5000)}
             """.trimIndent()
-            val response = withTimeout(40_000L) { plainModel.generateContent(prompt) }
-            Result.success(response.text?.trim().orEmpty().ifBlank { "تعذر تلخيص الفصل حالياً." })
+            val text = callGeminiRest(prompt = prompt, expectJson = false, timeoutMs = 40_000L)
+            Result.success(text.ifBlank { "تعذر تلخيص الفصل حالياً." })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -276,12 +277,14 @@ class GeminiRepository {
         return try {
             val prompt = """
                 Create 5 reading comprehension multiple-choice questions (4 options each) based strictly on the English text below, plus an Arabic explanation for each answer.
+                Return ONLY valid JSON:
+                {"questions":[{"question":"...","options":["A","B","C","D"],"answerIndex":0,"explanationArabic":"..."}]}
                 Title: $chapterTitle
                 Text:
                 ${chapterBody.take(5000)}
             """.trimIndent()
-            val response = withTimeout(TIMEOUT_MS) { jsonModel(chapterQuizSchema).generateContent(prompt) }
-            val json = JSONObject(response.text ?: "{}")
+            val raw = callGeminiRest(prompt = prompt, expectJson = true)
+            val json = JSONObject(cleanJsonFence(raw))
             val questions = parseQuestions(json.optJSONArray("questions"))
             if (questions.isEmpty()) Result.failure(IllegalStateException("No quiz questions generated"))
             else Result.success(ChapterQuizBundle(questions))
@@ -305,10 +308,9 @@ class GeminiRepository {
                 الكلمات غير الدقيقة أو الناقصة: ${if (inaccurateWords.isEmpty()) "لا يوجد" else inaccurateWords.joinToString(", ")}
                 قدّم نصيحة نطق عملية ومختصرة جداً بالعربية (3 إلى 4 أسطر كحد أقصى) توضح طريقة نطق الحروف الصعبة وتشكيل الفم والشدة (Stress) للكلمات المذكورة فقط.
             """.trimIndent()
-            val response = withTimeout(25_000L) { plainModel.generateContent(prompt) }
+            val text = callGeminiRest(prompt = prompt, expectJson = false, timeoutMs = 25_000L)
             Result.success(
-                response.text?.trim().orEmpty()
-                    .ifBlank { "ركّز على إطالة حروف المد ونطق مخارج الحروف الساكنة في نهاية الكلمات بوضوح." }
+                text.ifBlank { "ركّز على إطالة حروف المد ونطق مخارج الحروف الساكنة في نهاية الكلمات بوضوح." }
             )
         } catch (e: CancellationException) {
             throw e
@@ -329,12 +331,12 @@ class GeminiRepository {
                 if (recentMistakeSamples.isNotEmpty()) {
                     appendLine("Recent tricky items: ${recentMistakeSamples.joinToString("; ")}")
                 }
-                appendLine("Create a targeted mini-lesson containing:")
-                appendLine("1. A short engaging 2-paragraph English story cleanly demonstrating the right usage (storyEn + Arabic translation storyAr).")
-                appendLine("2. Exactly 5 MCQ exercises with 4 options, answerIndex (0..3), and clear Arabic explanation.")
+                appendLine("Return ONLY valid JSON matching:")
+                appendLine("""{"titleEn":"...","titleAr":"...","storyEn":"2-paragraph story","storyAr":"Arabic translation","questions":[{"question":"...","options":["...","...","...","..."],"answerIndex":0,"explanationArabic":"..."}]}""")
+                appendLine("Include exactly 5 MCQ exercises.")
             }
-            val response = withTimeout(TIMEOUT_MS) { jsonModel(miniLessonSchema).generateContent(prompt) }
-            val json = JSONObject(response.text ?: return Result.failure(IllegalStateException("Empty mini-lesson")))
+            val raw = callGeminiRest(prompt = prompt, expectJson = true)
+            val json = JSONObject(cleanJsonFence(raw))
             val questionsArr = json.optJSONArray("questions") ?: JSONArray()
             Result.success(
                 GeneratedMiniLessonEntity(
@@ -356,68 +358,64 @@ class GeminiRepository {
     }
 
     /**
-     * In-App AI Smart Studio & Action Engine (Part 6).
-     * First checks whether Gemini Function Calling triggers `apply_app_action`, otherwise runs
-     * structured JSON output to build flashcards, interactive quiz, audio story, study plan, or roleplay.
+     * In-App AI Smart Studio & Action Engine (Direct Gemini 2.5 Flash REST API).
+     * Runs independently of Firebase using user DataStore API key or BuildConfig.GEMINI_API_KEY.
      */
     suspend fun executeSmartRequest(
         requestText: String,
-        currentLevel: CefrLevel
+        currentLevel: CefrLevel,
+        apiKeyOverride: String = ""
     ): Result<SmartAiResult> {
         val cleaned = requestText.trim()
         if (cleaned.isBlank()) return Result.failure(IllegalArgumentException("Empty request"))
 
         return try {
-            // Step 1: Let Gemini decide via Function Calling if the request is a direct APP_ACTION control command
-            val toolModel = Firebase.ai.generativeModel(
-                modelName = GEMINI_MODEL,
-                tools = listOf(Tool.functionDeclarations(listOf(applyAppActionTool)))
-            )
-            val toolPrompt = """
-                If the user is asking to change an app setting (such as dark mode, light mode, font size, speech/audio speed, silent mode, or app visual theme shape like stone/river/crystal/nature/obsidian_gold/classic), call the `apply_app_action` function immediately.
-                Otherwise reply briefly with "CONTENT_GENERATION".
+            val contentPrompt = """
+                You are FluentPath's Interactive Smart Studio & App Action Engine for Arabic learners.
+                Learner CEFR Level: ${currentLevel.code}.
+                Analyze the user's request below and return ONLY valid JSON selecting ONE `actionType`:
+
+                1) If the user asks to change an app setting (dark mode, light mode, font size, speech speed, silent mode, or shape theme):
+                   `actionType`: "APP_ACTION"
+                   `actionKey`: one of ["set_dark_mode", "set_light_mode", "set_font_size", "set_speech_speed", "toggle_silent_mode", "set_shape_theme"]
+                   `actionValue`: e.g. "true", "false", "20", "0.75", "1.0", "1.25", "stone", "river", "crystal", "nature", "obsidian_gold", "classic"
+                   `summaryAr`: clear Arabic confirmation of what setting was changed.
+
+                2) Otherwise pick the best learning module:
+                   - "CUSTOM_FLASHCARDS": populate `flashcards` (6-10 items with `word`, `phonetic`, `arabic`, `exampleEn`)
+                   - "INTERACTIVE_QUIZ": populate `questions` (5 items with `question`, `options` [4 items], `answerIndex` [0..3], `explanationArabic`)
+                   - "AUDIO_STORY": populate `level`, `storyEn` (2-4 rich English paragraphs), `storyAr` (Arabic translation)
+                   - "STUDY_PLAN": populate `planSteps` (5-7 items with `dayLabel`, `taskEn`, `taskAr`)
+                   - "ROLEPLAY_SCENARIO": populate `roleplayCategory`, `level`, `starterPrompt`
+
+                Always include `actionType`, `titleEn`, and `titleAr`.
                 User request: "$cleaned"
             """.trimIndent()
-            val toolResp = runCatching { withTimeout(18_000L) { toolModel.generateContent(toolPrompt) } }.getOrNull()
-            val fnCall = toolResp?.functionCalls?.firstOrNull { it.name == "apply_app_action" }
-            if (fnCall != null) {
-                val actionKey = fnCall.args["actionKey"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val actionVal = fnCall.args["actionValue"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val summaryAr = fnCall.args["summaryAr"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    .ifBlank { "تم تنفيذ الأمر المطلوب داخل التطبيق بنجاح." }
-                return Result.success(
-                    SmartAiResult.AppAction(
-                        titleEn = "App Control Executed",
-                        titleAr = "تم تنفيذ أمر التطبيق",
-                        actionKey = actionKey,
-                        actionValue = actionVal,
-                        summaryAr = summaryAr
-                    )
-                )
+
+            val rawResponse = callGeminiRest(
+                prompt = contentPrompt,
+                expectJson = true,
+                timeoutMs = TIMEOUT_MS,
+                apiKeyOverride = apiKeyOverride
+            )
+            val raw = cleanJsonFence(rawResponse)
+            if (raw.isBlank()) {
+                return Result.failure(IllegalStateException("Empty Smart Studio response"))
             }
 
-            // Step 2: Generate structured interactive content via JSON Schema
-            val contentPrompt = """
-                You are FluentPath's Interactive Study Content Builder for Arabic learners.
-                Learner CEFR Level: ${currentLevel.code}.
-                Convert the user's request below into ONE structured interactive module:
-                - CUSTOM_FLASHCARDS: populate `flashcards` (6-10 cards with word, IPA phonetic, arabic, exampleEn).
-                - INTERACTIVE_QUIZ: populate `questions` (5 MCQs with 4 options, answerIndex, explanationArabic).
-                - AUDIO_STORY: populate `storyEn` (2-4 rich English paragraphs) and `storyAr` (Arabic translation).
-                - STUDY_PLAN: populate `planSteps` (5-7 actionable daily steps with dayLabel, taskEn, taskAr).
-                - ROLEPLAY_SCENARIO: populate `roleplayCategory`, `level`, and `starterPrompt`.
-                - APP_ACTION: populate `actionKey`, `actionValue`, `summaryAr` if it's an app setting change.
-                User request: "$cleaned"
-            """.trimIndent()
-
-            val response = withTimeout(TIMEOUT_MS) { jsonModel(smartStudioSchema).generateContent(contentPrompt) }
-            val raw = response.text ?: return Result.failure(IllegalStateException("Empty Smart Studio response"))
             val json = JSONObject(raw)
-            val actionType = json.optString("actionType", "CUSTOM_FLASHCARDS")
+            val actionType = json.optString("actionType", "CUSTOM_FLASHCARDS").uppercase()
             val titleEn = json.optString("titleEn", "Custom AI Module").ifBlank { "Custom AI Module" }
             val titleAr = json.optString("titleAr", "محتوى ذكي مخصص").ifBlank { "محتوى ذكي مخصص" }
 
             val parsed: SmartAiResult = when (actionType) {
+                "APP_ACTION" -> SmartAiResult.AppAction(
+                    titleEn = titleEn.ifBlank { "App Control Executed" },
+                    titleAr = titleAr.ifBlank { "تم تنفيذ أمر التطبيق" },
+                    actionKey = json.optString("actionKey", ""),
+                    actionValue = json.optString("actionValue", ""),
+                    summaryAr = json.optString("summaryAr", "تم تعديل الإعداد المطلوب بنجاح.")
+                )
                 "INTERACTIVE_QUIZ" -> SmartAiResult.InteractiveQuiz(
                     titleEn = titleEn,
                     titleAr = titleAr,
@@ -454,15 +452,11 @@ class GeminiRepository {
                     titleAr = titleAr,
                     category = json.optString("roleplayCategory", "Custom"),
                     level = json.optString("level", currentLevel.code),
-                    starterPrompt = json.optString("starterPrompt", "Hello! Let's practice together. How would you like to begin?"),
+                    starterPrompt = json.optString(
+                        "starterPrompt",
+                        "Hello! Let's practice together. How would you like to begin?"
+                    ),
                     rawJson = raw
-                )
-                "APP_ACTION" -> SmartAiResult.AppAction(
-                    titleEn = titleEn,
-                    titleAr = titleAr,
-                    actionKey = json.optString("actionKey", ""),
-                    actionValue = json.optString("actionValue", ""),
-                    summaryAr = json.optString("summaryAr", "تم تعديل الإعداد.")
                 )
                 else -> {
                     val arr = json.optJSONArray("flashcards") ?: JSONArray()

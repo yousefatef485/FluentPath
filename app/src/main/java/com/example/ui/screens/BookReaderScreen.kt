@@ -105,6 +105,8 @@ import com.example.data.StoryBook
 import com.example.data.WordBookmark
 import com.example.data.room.BookBookmarkEntity
 import com.example.data.room.BookChapterEntity
+import com.example.data.room.CachedWikiEntity
+import com.example.data.room.CachedWordEntity
 import com.example.data.room.FluentPathDatabase
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.DictionaryEntrySheet
@@ -155,7 +157,9 @@ fun BookReaderScreen(
     onToggleBookmark: (DictionaryEntry) -> Unit,
     onSaveNote: (String, String) -> Unit,
     onOpenFahhemni: (String, String) -> Unit,
-    onRecordPageRead: () -> Unit = {}
+    onRecordPageRead: () -> Unit = {},
+    onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
 ) {
     BackHandler {
         audioManager.stop()
@@ -868,7 +872,9 @@ fun BookReaderScreen(
             onDismiss = { activeLookup = null },
             onSpeak = onSpeak,
             onToggleBookmark = { onToggleBookmark(entry) },
-            onOpenFahhemni = { onOpenFahhemni(entry.word, bookTitle) }
+            onOpenFahhemni = { onOpenFahhemni(entry.word, bookTitle) },
+            onLookupGlobalWord = onLookupGlobalWord,
+            onLookupWikipedia = onLookupWikipedia
         )
     }
 

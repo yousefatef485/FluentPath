@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Visibility
@@ -36,23 +39,28 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -65,10 +73,15 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CefrLevel
 import com.example.data.DictionaryEntry
+import com.example.data.GlobalKnowledgeRepository
 import com.example.data.SpeechAccent
 import com.example.data.VoicePersona
+import com.example.data.room.CachedWikiEntity
+import com.example.data.room.CachedWordEntity
 import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.ui.theme.PhoneticTextStyle
+import com.example.util.ExternalLinksHelper
+import kotlinx.coroutines.launch
 
 @Composable
 fun CefrBadge(
@@ -457,10 +470,34 @@ fun DictionaryEntrySheet(
     onDismiss: () -> Unit,
     onSpeak: (String) -> Unit,
     onToggleBookmark: () -> Unit,
-    onOpenFahhemni: (() -> Unit)? = null
+    onOpenFahhemni: (() -> Unit)? = null,
+    onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val showIpa = LocalFluentTypographyConfig.current.showIpa
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var globalWord by remember(entry.word) { mutableStateOf<CachedWordEntity?>(null) }
+    var globalLoading by remember(entry.word) { mutableStateOf(false) }
+    var wikiEntity by remember(entry.word) { mutableStateOf<CachedWikiEntity?>(null) }
+    var wikiLoading by remember(entry.word) { mutableStateOf(false) }
+    var wikiError by remember(entry.word) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(entry.word, onLookupGlobalWord) {
+        if (onLookupGlobalWord != null) {
+            globalLoading = true
+            onLookupGlobalWord(entry.word)
+                .onSuccess { globalWord = it }
+            globalLoading = false
+        }
+    }
+
+    val effectivePhonetic = entry.phonetic.ifBlank { globalWord?.phonetic.orEmpty() }
+    val globalDefinitions = remember(globalWord) {
+        globalWord?.let { GlobalKnowledgeRepository.parseDefinitions(it.definitionsJson) }.orEmpty()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -470,9 +507,10 @@ fun DictionaryEntrySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -486,9 +524,9 @@ fun DictionaryEntrySheet(
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        if (showIpa && entry.phonetic.isNotBlank()) {
+                        if (showIpa && effectivePhonetic.isNotBlank()) {
                             Text(
-                                text = entry.phonetic,
+                                text = effectivePhonetic,
                                 style = PhoneticTextStyle,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -513,6 +551,48 @@ fun DictionaryEntrySheet(
                         isTitle = true,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
+                }
+            }
+
+            if (globalLoading && globalDefinitions.isEmpty()) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (globalDefinitions.isNotEmpty() || !globalWord?.synonyms.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                    modifier = Modifier.fillMaxWidth().testTag("sheet_global_definitions")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "🌐 القاموس العالمي الحي (محفوظ محلياً)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        EnglishLtrBlock(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                globalDefinitions.take(3).forEach { def ->
+                                    EnglishText(
+                                        text = "• [${def.partOfSpeech}] ${def.definition}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                val syn = globalWord?.synonyms.orEmpty()
+                                if (syn.isNotBlank()) {
+                                    EnglishText(
+                                        text = "Synonyms: $syn",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -546,6 +626,74 @@ fun DictionaryEntrySheet(
                             onClick = { onSpeak(entry.example) },
                             modifier = Modifier.testTag("sheet_speak_example_button")
                         )
+                    }
+                }
+            }
+
+            if (onLookupWikipedia != null) {
+                FilledTonalButton(
+                    onClick = {
+                        if (!wikiLoading) {
+                            wikiLoading = true
+                            wikiError = null
+                            scope.launch {
+                                onLookupWikipedia(entry.word)
+                                    .onSuccess { wikiEntity = it }
+                                    .onFailure { wikiError = it.localizedMessage ?: "تعذر جلب نبذة ويكيبيديا" }
+                                wikiLoading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("word_wiki_btn")
+                ) {
+                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("نبذة من ويكيبيديا")
+                }
+
+                if (wikiLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                wikiError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                wikiEntity?.let { wiki ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth().testTag("word_wiki_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "📖 Wikipedia — ${wiki.title}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            EnglishText(
+                                text = wiki.extract,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (wiki.sourceUrl.isNotBlank()) {
+                                TextButton(
+                                    onClick = { ExternalLinksHelper.openUrl(context, wiki.sourceUrl) },
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("فتح المقال في ويكيبيديا")
+                                }
+                            }
+                        }
                     }
                 }
             }

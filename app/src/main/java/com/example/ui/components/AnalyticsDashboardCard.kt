@@ -71,7 +71,7 @@ fun AnalyticsDashboardCard(
                 MetricMiniBox("كلمات متقنة", "$totalMasteredWords", Modifier.weight(1f))
                 MetricMiniBox("صفحات مقروءة", "$totalPagesRead", Modifier.weight(1f))
                 MetricMiniBox("دقائق استماع", "$totalListeningMins", Modifier.weight(1f))
-                MetricMiniBox("للمراجعة SM-2", "$totalDueSrs", Modifier.weight(1f))
+                MetricMiniBox("كلمات في السياق", "$totalDueSrs", Modifier.weight(1f))
             }
 
             Text(

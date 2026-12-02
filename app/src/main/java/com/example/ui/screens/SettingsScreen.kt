@@ -87,6 +87,7 @@ import com.example.data.CefrLevel
 import com.example.data.EnglishFontOption
 import com.example.data.FontSizePreset
 import com.example.data.InstinctMode
+import com.example.data.LauncherIconOption
 import com.example.data.LineSpacingPreset
 import com.example.data.OfflineDbStats
 import com.example.data.SpeechAccent
@@ -95,6 +96,8 @@ import com.example.data.UserProgress
 import com.example.data.VoicePersona
 import com.example.notifications.StudyReminderScheduler
 import com.example.ui.components.themeNameRes
+import com.example.ui.theme.FluentFontChoice
+import com.example.ui.theme.FluentThemeStyle
 import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.ui.theme.arabicFontFamilyFor
 import com.example.ui.theme.englishFontFamilyFor
@@ -121,6 +124,7 @@ fun SettingsScreen(
     onPreviewVoice: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
     onOpenThemeStudio: () -> Unit = {},
+    onSelectLauncherIcon: (LauncherIconOption) -> Unit = {},
     onCheckUpdates: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
     updateStatusMessage: String? = null,
@@ -236,13 +240,59 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Theme Studio (9 Themes — Sky Blue Primary Default First!) & Typography (12 Fonts)
+        // 2. Theme Studio (24 Visual Themes + 9 Classic Color Themes) & Typography
         SettingsSectionCard(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
+            val active24 = FluentThemeStyle.fromKey(settings.fluentThemeStyleId)
             Button(
                 onClick = onOpenThemeStudio,
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_theme_studio_btn")
             ) {
-                Text("✨ استوديو الأشكال والأيقونات الحية (${settings.shapeTheme.labelAr})")
+                Text(
+                    if (active24 != null) {
+                        "✨ استوديو الـ 24 ثيماً والخطوط (${active24.titleAr})"
+                    } else {
+                        "✨ استوديو الـ 24 ثيماً والأيقونات (${settings.shapeTheme.labelAr})"
+                    }
+                )
+            }
+
+            Text(
+                if (isAr) "أيقونة التطبيق الحية (${settings.launcherIcon.labelAr})" else "Live App Icon (${settings.launcherIcon.labelEn})",
+                style = MaterialTheme.typography.labelLarge
+            )
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("settings_live_icons_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LauncherIconOption.entries.forEach { iconOpt ->
+                    val selected = settings.launcherIcon == iconOpt
+                    val dotColor = when (iconOpt) {
+                        LauncherIconOption.DEFAULT -> Color(0xFFF59E0B)
+                        LauncherIconOption.SKY -> Color(0xFF0284C7)
+                        LauncherIconOption.EMERALD -> Color(0xFF0F3D2E)
+                        LauncherIconOption.CYAN -> Color(0xFF06B6D4)
+                        LauncherIconOption.PURPLE -> Color(0xFFA855F7)
+                        LauncherIconOption.COPPER -> Color(0xFFD97736)
+                        LauncherIconOption.SAND -> Color(0xFFC2A37D)
+                        LauncherIconOption.MINIMAL -> Color(0xFF18181B)
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectLauncherIcon(iconOpt) },
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        },
+                        label = { Text(if (isAr) iconOpt.labelAr else iconOpt.labelEn) },
+                        modifier = Modifier.testTag("settings_live_icon_${iconOpt.id}")
+                    )
+                }
             }
 
             Text(stringResource(R.string.settings_theme_mode), style = MaterialTheme.typography.labelLarge)
@@ -250,7 +300,7 @@ fun SettingsScreen(
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(
                         selected = settings.themeMode == mode,
-                        onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
+                        onClick = { onUpdateSettings { it.copy(themeMode = mode, fluentThemeStyleId = "") } },
                         label = { Text(if (isAr) mode.labelAr else mode.labelEn) }
                     )
                 }
@@ -261,14 +311,14 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppThemeOption.entries.forEach { theme ->
                     val swatch = themePreviewSwatch(theme)
-                    val selected = settings.appTheme == theme
+                    val selected = settings.fluentThemeStyleId.isBlank() && settings.appTheme == theme
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onUpdateSettings { it.copy(appTheme = theme) } }
+                            .clickable { onUpdateSettings { it.copy(appTheme = theme, fluentThemeStyleId = "") } }
                             .testTag("settings_theme_${theme.id}")
                     ) {
                         Row(
@@ -302,14 +352,33 @@ fun SettingsScreen(
                 }
             }
 
-            // Arabic & English Font Selectors
+            // Arabic & English Font Selectors + Combined Presets
             Spacer(modifier = Modifier.height(6.dp))
+            Text("حزم الخطوط المزدوجة السريعة (Offline)", style = MaterialTheme.typography.labelLarge)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FluentFontChoice.entries.forEach { choice ->
+                    FilterChip(
+                        selected = settings.fluentFontChoiceId == choice.name,
+                        onClick = {
+                            onUpdateSettings {
+                                it.copy(
+                                    fluentFontChoiceId = choice.name,
+                                    arabicFont = choice.arabicOption,
+                                    englishFont = choice.englishOption
+                                )
+                            }
+                        },
+                        label = { Text(if (isAr) choice.titleAr else choice.titleEn, fontFamily = choice.family) }
+                    )
+                }
+            }
+
             Text(stringResource(R.string.settings_arabic_font), style = MaterialTheme.typography.labelLarge)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ArabicFontOption.entries.forEach { font ->
                     FilterChip(
                         selected = settings.arabicFont == font,
-                        onClick = { onUpdateSettings { it.copy(arabicFont = font) } },
+                        onClick = { onUpdateSettings { it.copy(arabicFont = font, fluentFontChoiceId = "") } },
                         label = { Text(font.displayName, fontFamily = arabicFontFamilyFor(font)) }
                     )
                 }
@@ -320,7 +389,7 @@ fun SettingsScreen(
                 EnglishFontOption.entries.forEach { font ->
                     FilterChip(
                         selected = settings.englishFont == font,
-                        onClick = { onUpdateSettings { it.copy(englishFont = font) } },
+                        onClick = { onUpdateSettings { it.copy(englishFont = font, fluentFontChoiceId = "") } },
                         label = { Text(font.displayName, fontFamily = englishFontFamilyFor(font)) }
                     )
                 }

@@ -28,9 +28,13 @@ import com.example.data.local.VocabularyEntity
         VocabularyEntity::class,
         GrammarLessonEntity::class,
         LocalRoleplayScenarioEntity::class,
-        IdiomEntity::class
+        IdiomEntity::class,
+        CachedWordEntity::class,
+        CachedWikiEntity::class,
+        CachedGeoRockEntity::class,
+        CachedGlobalBookEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FluentPathDatabase : RoomDatabase() {
@@ -39,6 +43,7 @@ abstract class FluentPathDatabase : RoomDatabase() {
     abstract fun srsDao(): SrsDao
     abstract fun booksDao(): BooksDao
     abstract fun aiCreationsDao(): AiCreationsDao
+    abstract fun globalCacheDao(): GlobalCacheDao
 
     companion object {
         @Volatile
@@ -127,6 +132,64 @@ abstract class FluentPathDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_words` (
+                        `word` TEXT NOT NULL,
+                        `phonetic` TEXT NOT NULL,
+                        `audioUrl` TEXT NOT NULL,
+                        `definitionsJson` TEXT NOT NULL,
+                        `synonyms` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`word`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_wiki` (
+                        `title` TEXT NOT NULL,
+                        `extract` TEXT NOT NULL,
+                        `sourceUrl` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`title`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_geo_rocks` (
+                        `name` TEXT NOT NULL,
+                        `lithology` TEXT NOT NULL,
+                        `age` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`name`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_book_catalog` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `author` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `downloadUrl` TEXT NOT NULL,
+                        `subjects` TEXT NOT NULL,
+                        `queryTag` TEXT NOT NULL,
+                        `isDownloaded` INTEGER NOT NULL,
+                        `localBookId` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): FluentPathDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -134,7 +197,7 @@ abstract class FluentPathDatabase : RoomDatabase() {
                     FluentPathDatabase::class.java,
                     "fluentpath_room_v1.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

@@ -30,7 +30,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +41,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -72,6 +75,7 @@ import com.example.data.GeoMineralRow
 import com.example.data.GeoRockRow
 import com.example.data.GeoTermRow
 import com.example.data.SpeechAccent
+import com.example.data.room.CachedGeoRockEntity
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.EnglishLtrBlock
@@ -106,7 +110,9 @@ fun GeoPathScreen(
     onAskFollowUp: (String) -> Unit,
     onSpeak: (String, SpeechAccent?) -> Unit,
     onOpenFahhemni: (String, String) -> Unit,
-    onAwardGeoXp: (Long) -> Unit
+    onAwardGeoXp: (Long) -> Unit,
+    cachedGeoRocks: List<CachedGeoRockEntity> = emptyList(),
+    onSyncMacrostratRocks: suspend (String) -> Result<List<CachedGeoRockEntity>> = { Result.success(emptyList()) }
 ) {
     BackHandler { onBack() }
     var activeTab by remember { mutableIntStateOf(0) }
@@ -164,8 +170,10 @@ fun GeoPathScreen(
             0 -> GeoAtlasLabTab(
                 minerals = minerals,
                 rocks = rocks,
+                cachedGeoRocks = cachedGeoRocks,
                 onFilterMinerals = onFilterMinerals,
                 onFilterRocks = onFilterRocks,
+                onSyncMacrostratRocks = onSyncMacrostratRocks,
                 onSpeak = onSpeak,
                 onOpenFahhemni = onOpenFahhemni,
                 onAwardGeoXp = onAwardGeoXp
@@ -207,17 +215,22 @@ fun GeoPathScreen(
 private fun GeoAtlasLabTab(
     minerals: List<GeoMineralRow>,
     rocks: List<GeoRockRow>,
+    cachedGeoRocks: List<CachedGeoRockEntity>,
     onFilterMinerals: (String, String?, Double, String?) -> Unit,
     onFilterRocks: (String, String?) -> Unit,
+    onSyncMacrostratRocks: suspend (String) -> Result<List<CachedGeoRockEntity>>,
     onSpeak: (String, SpeechAccent?) -> Unit,
     onOpenFahhemni: (String, String) -> Unit,
     onAwardGeoXp: (Long) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var subMode by remember { mutableIntStateOf(0) } // 0=Minerals, 1=Rocks, 2=Diagrams, 3=Visual Quiz
     var query by remember { mutableStateOf("") }
     var maxHardness by remember { mutableDoubleStateOf(10.0) }
     var selectedCategory by remember { mutableStateOf("All") }
     var selectedRockType by remember { mutableStateOf("All") }
+    var macrostratSyncing by remember { mutableStateOf(false) }
+    var macrostratStatus by remember { mutableStateOf<String?>(null) }
 
     // Visual Quiz state
     var quizIndex by remember { mutableIntStateOf(0) }
@@ -231,7 +244,12 @@ private fun GeoAtlasLabTab(
                 stringResource(R.string.geo_structures_title),
                 stringResource(R.string.geo_visual_quiz_title)
             ).forEachIndexed { idx, lbl ->
-                FilterChip(selected = subMode == idx, onClick = { subMode = idx }, label = { Text(lbl) })
+                FilterChip(
+                    selected = subMode == idx,
+                    onClick = { subMode = idx },
+                    label = { Text(lbl) },
+                    modifier = Modifier.testTag("geo_submode_$idx")
+                )
             }
         }
 
@@ -320,6 +338,46 @@ private fun GeoAtlasLabTab(
                         )
                     }
                 }
+                FilledTonalButton(
+                    onClick = {
+                        if (!macrostratSyncing) {
+                            macrostratSyncing = true
+                            macrostratStatus = null
+                            val filter = when (selectedRockType) {
+                                "Igneous" -> "granite"
+                                "Metamorphic" -> "schist"
+                                else -> "sandstone"
+                            }
+                            scope.launch {
+                                onSyncMacrostratRocks(filter)
+                                    .onSuccess { synced ->
+                                        macrostratStatus = "✅ تمت مزامنة ${synced.size} صخراً وطبقات من Macrostrat وحُفظت أوفلاين"
+                                    }
+                                    .onFailure { err ->
+                                        macrostratStatus = err.localizedMessage ?: "تعذرت المزامنة مع Macrostrat"
+                                    }
+                                macrostratSyncing = false
+                            }
+                        }
+                    },
+                    enabled = !macrostratSyncing,
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sync_macrostrat_btn")
+                ) {
+                    if (macrostratSyncing) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("مزامنة الصخور والطبقات من قاعدة Macrostrat العالمية")
+                }
+                macrostratStatus?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                     items(rocks, key = { it.id }) { rock ->
                         Card(
@@ -340,6 +398,50 @@ private fun GeoAtlasLabTab(
                                 }
                                 ArabicTextBlock(text = "${rock.nameAr} — ${rock.environmentAr}")
                                 EnglishText(text = "Minerals: ${rock.mineralComposition}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+
+                    if (cachedGeoRocks.isNotEmpty()) {
+                        item {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(top = 8.dp)
+                            ) {
+                                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "🌍 بيانات الصخور والطبقات من Macrostrat (${cachedGeoRocks.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        items(cachedGeoRocks, key = { "macro_${it.name}" }) { macroRock ->
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                                modifier = Modifier.fillMaxWidth().testTag("macrostrat_rock_${macroRock.name}")
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        EnglishLtrBlock(modifier = Modifier.weight(1f)) {
+                                            Column {
+                                                EnglishText(text = macroRock.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                val meta = listOf(macroRock.lithology, macroRock.age).filter { it.isNotBlank() }.joinToString(" · ")
+                                                if (meta.isNotBlank()) {
+                                                    Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
+                                        }
+                                        AudioSpeakButton(speaking = false, onClick = { onSpeak(macroRock.name, null) })
+                                    }
+                                    if (macroRock.description.isNotBlank()) {
+                                        EnglishText(text = macroRock.description, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    FahhemniChipButton(onClick = { onOpenFahhemni(macroRock.name, "${macroRock.lithology} - ${macroRock.age} - ${macroRock.description}") })
+                                }
                             }
                         }
                     }

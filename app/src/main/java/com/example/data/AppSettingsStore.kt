@@ -82,7 +82,8 @@ enum class EnglishFontOption(val id: String, val displayName: String) {
     LORA("lora", "Lora"),
     ATKINSON("atkinson", "Atkinson Hyperlegible"),
     PLUS_JAKARTA("plus_jakarta", "Plus Jakarta Sans"),
-    JETBRAINS_MONO("jetbrains_mono", "JetBrains Mono");
+    JETBRAINS_MONO("jetbrains_mono", "JetBrains Mono"),
+    TINOS("tinos", "Times New Roman (Tinos)");
 
     companion object {
         fun fromId(raw: String?): EnglishFontOption =
@@ -173,16 +174,29 @@ enum class ReaderPaperTexture(val id: String, val labelEn: String, val labelAr: 
     }
 }
 
-enum class LauncherIconOption(val id: String, val aliasClass: String, val labelEn: String, val labelAr: String) {
-    DEFAULT("default", "com.example.MainActivityDefault", "Classic Sky", "الكلاسيكي"),
-    STONE("stone", "com.example.MainActivityStone", "Stone Emblem", "الأيقونة الحجرية"),
-    RIVER("river", "com.example.MainActivityRiver", "River Wave", "الأيقونة النهرية"),
-    CRYSTAL("crystal", "com.example.MainActivityCrystal", "Crystal Prism", "الأيقونة البلورية"),
-    GOLD("gold", "com.example.MainActivityGold", "Obsidian Gold", "الأيقونة الذهبية");
+enum class LauncherIconOption(
+    val id: String,
+    val aliasSuffix: String,
+    val labelEn: String,
+    val labelAr: String
+) {
+    DEFAULT("default", ".MainActivityDefault", "Navy & Gold", "كحلي وذهبي"),
+    SKY("sky", ".MainActivitySky", "Sky & River", "سماوي ونهري"),
+    EMERALD("emerald", ".MainActivityEmerald", "Royal Emerald", "زمردي ملكي"),
+    CYAN("cyan", ".MainActivityCyan", "Sci-Fi Cyan", "تقني سيان"),
+    PURPLE("purple", ".MainActivityPurple", "Aurora Purple", "شفق بنفسجي"),
+    COPPER("copper", ".MainActivityCopper", "Obsidian Copper", "نحاسي جيولوجي"),
+    SAND("sand", ".MainActivitySand", "Sand & Turquoise", "رملي وفيروزي"),
+    MINIMAL("minimal", ".MainActivityMinimal", "Swiss Minimal", "سويسري حديث");
 
     companion object {
-        fun fromId(raw: String?): LauncherIconOption =
-            entries.firstOrNull { it.id == raw || it.name == raw } ?: DEFAULT
+        fun fromId(raw: String?): LauncherIconOption = when (raw?.lowercase()) {
+            "stone" -> COPPER
+            "river" -> SKY
+            "crystal" -> PURPLE
+            "gold" -> DEFAULT
+            else -> entries.firstOrNull { it.id == raw || it.name == raw } ?: DEFAULT
+        }
     }
 }
 
@@ -191,10 +205,12 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val appTheme: AppThemeOption = AppThemeOption.SKY_BLUE,
     val shapeTheme: AppShapeTheme = AppShapeTheme.CLASSIC,
+    val fluentThemeStyleId: String = "",
     val paperTexture: ReaderPaperTexture = ReaderPaperTexture.CREAM,
     val launcherIcon: LauncherIconOption = LauncherIconOption.DEFAULT,
     val arabicFont: ArabicFontOption = ArabicFontOption.CAIRO,
     val englishFont: EnglishFontOption = EnglishFontOption.PLUS_JAKARTA,
+    val fluentFontChoiceId: String = "",
     val fontSizePreset: FontSizePreset = FontSizePreset.NORMAL,
     val readerFontSizeSp: Int = 17,
     val lineSpacingPreset: LineSpacingPreset = LineSpacingPreset.COMFORTABLE,
@@ -232,6 +248,7 @@ data class AppSettings(
     val instinctDirectUrl: String = "https://t.me/",
     val instinctEndpointUrl: String = "",
     val instinctApiKey: String = "",
+    val geminiApiKey: String = "",
     // Telegram & Email Updates Center
     val telegramBotToken: String = "",
     val telegramChatId: String = "",
@@ -243,6 +260,8 @@ data class AppSettings(
     val activityHeatmap: Map<String, Int> = emptyMap(),
     val mistakeCounts: Map<String, Int> = emptyMap(),
     val wordBlitzHighScore: Int = 0,
+    val completedDialoguesCount: Int = 0,
+    val preferredImmersionMood: String = "daily_dialogue",
     val studyNotes: Map<String, String> = emptyMap(),
     val bookProgress: Map<String, Int> = emptyMap()
 )
@@ -254,6 +273,7 @@ class AppSettingsStore(private val context: Context) {
         val appTheme = stringPreferencesKey("app_theme")
         val arabicFont = stringPreferencesKey("arabic_font")
         val englishFont = stringPreferencesKey("english_font")
+        val fluentFontChoiceId = stringPreferencesKey("fluent_font_choice_id")
         val fontSizePreset = stringPreferencesKey("font_size_preset")
         val readerFontSizeSp = intPreferencesKey("reader_font_size_sp")
         val lineSpacingPreset = stringPreferencesKey("line_spacing_preset")
@@ -276,6 +296,7 @@ class AppSettingsStore(private val context: Context) {
         val instinctDirectUrl = stringPreferencesKey("instinct_direct_url")
         val instinctEndpointUrl = stringPreferencesKey("instinct_endpoint_url")
         val instinctApiKey = stringPreferencesKey("instinct_api_key")
+        val geminiApiKey = stringPreferencesKey("gemini_api_key")
         val telegramBotToken = stringPreferencesKey("telegram_bot_token")
         val telegramChatId = stringPreferencesKey("telegram_chat_id")
         val notificationEmail = stringPreferencesKey("notification_email")
@@ -285,9 +306,12 @@ class AppSettingsStore(private val context: Context) {
         val activityHeatmapJson = stringPreferencesKey("activity_heatmap_json")
         val mistakeCountsJson = stringPreferencesKey("mistake_counts_json")
         val wordBlitzHighScore = intPreferencesKey("word_blitz_high_score")
+        val completedDialoguesCount = intPreferencesKey("completed_dialogues_count")
+        val preferredImmersionMood = stringPreferencesKey("preferred_immersion_mood")
         val studyNotesJson = stringPreferencesKey("study_notes_json")
         val bookProgressJson = stringPreferencesKey("book_progress_json")
         val shapeTheme = stringPreferencesKey("shape_theme")
+        val fluentThemeStyleId = stringPreferencesKey("fluent_theme_style_id")
         val paperTexture = stringPreferencesKey("paper_texture")
         val launcherIcon = stringPreferencesKey("launcher_icon")
         val silentMode = booleanPreferencesKey("silent_mode")
@@ -312,6 +336,7 @@ class AppSettingsStore(private val context: Context) {
             appTheme = AppThemeOption.fromId(p[Keys.appTheme]),
             arabicFont = ArabicFontOption.fromId(p[Keys.arabicFont]),
             englishFont = EnglishFontOption.fromId(p[Keys.englishFont]),
+            fluentFontChoiceId = p[Keys.fluentFontChoiceId].orEmpty(),
             fontSizePreset = FontSizePreset.fromName(p[Keys.fontSizePreset]),
             readerFontSizeSp = (p[Keys.readerFontSizeSp] ?: 17).coerceIn(14, 24),
             lineSpacingPreset = LineSpacingPreset.fromName(p[Keys.lineSpacingPreset]),
@@ -334,6 +359,7 @@ class AppSettingsStore(private val context: Context) {
             instinctDirectUrl = p[Keys.instinctDirectUrl] ?: "https://t.me/",
             instinctEndpointUrl = p[Keys.instinctEndpointUrl].orEmpty(),
             instinctApiKey = p[Keys.instinctApiKey].orEmpty(),
+            geminiApiKey = p[Keys.geminiApiKey].orEmpty(),
             telegramBotToken = p[Keys.telegramBotToken].orEmpty(),
             telegramChatId = p[Keys.telegramChatId].orEmpty(),
             notificationEmail = p[Keys.notificationEmail].orEmpty(),
@@ -343,9 +369,12 @@ class AppSettingsStore(private val context: Context) {
             activityHeatmap = parseIntMap(p[Keys.activityHeatmapJson]),
             mistakeCounts = parseIntMap(p[Keys.mistakeCountsJson]),
             wordBlitzHighScore = p[Keys.wordBlitzHighScore] ?: 0,
+            completedDialoguesCount = p[Keys.completedDialoguesCount] ?: 0,
+            preferredImmersionMood = p[Keys.preferredImmersionMood] ?: "daily_dialogue",
             studyNotes = parseStringMap(p[Keys.studyNotesJson]),
             bookProgress = parseIntMap(p[Keys.bookProgressJson]),
             shapeTheme = AppShapeTheme.fromId(p[Keys.shapeTheme]),
+            fluentThemeStyleId = p[Keys.fluentThemeStyleId].orEmpty(),
             paperTexture = ReaderPaperTexture.fromId(p[Keys.paperTexture]),
             launcherIcon = LauncherIconOption.fromId(p[Keys.launcherIcon]),
             silentMode = p[Keys.silentMode] ?: false,
@@ -374,6 +403,7 @@ class AppSettingsStore(private val context: Context) {
                 appTheme = AppThemeOption.fromId(p[Keys.appTheme]),
                 arabicFont = ArabicFontOption.fromId(p[Keys.arabicFont]),
                 englishFont = EnglishFontOption.fromId(p[Keys.englishFont]),
+                fluentFontChoiceId = p[Keys.fluentFontChoiceId].orEmpty(),
                 fontSizePreset = FontSizePreset.fromName(p[Keys.fontSizePreset]),
                 readerFontSizeSp = (p[Keys.readerFontSizeSp] ?: 17).coerceIn(14, 24),
                 lineSpacingPreset = LineSpacingPreset.fromName(p[Keys.lineSpacingPreset]),
@@ -396,6 +426,7 @@ class AppSettingsStore(private val context: Context) {
                 instinctDirectUrl = p[Keys.instinctDirectUrl] ?: "https://t.me/",
                 instinctEndpointUrl = p[Keys.instinctEndpointUrl].orEmpty(),
                 instinctApiKey = p[Keys.instinctApiKey].orEmpty(),
+                geminiApiKey = p[Keys.geminiApiKey].orEmpty(),
                 telegramBotToken = p[Keys.telegramBotToken].orEmpty(),
                 telegramChatId = p[Keys.telegramChatId].orEmpty(),
                 notificationEmail = p[Keys.notificationEmail].orEmpty(),
@@ -405,9 +436,12 @@ class AppSettingsStore(private val context: Context) {
                 activityHeatmap = parseIntMap(p[Keys.activityHeatmapJson]),
                 mistakeCounts = parseIntMap(p[Keys.mistakeCountsJson]),
                 wordBlitzHighScore = p[Keys.wordBlitzHighScore] ?: 0,
+                completedDialoguesCount = p[Keys.completedDialoguesCount] ?: 0,
+                preferredImmersionMood = p[Keys.preferredImmersionMood] ?: "daily_dialogue",
                 studyNotes = parseStringMap(p[Keys.studyNotesJson]),
                 bookProgress = parseIntMap(p[Keys.bookProgressJson]),
                 shapeTheme = AppShapeTheme.fromId(p[Keys.shapeTheme]),
+                fluentThemeStyleId = p[Keys.fluentThemeStyleId].orEmpty(),
                 paperTexture = ReaderPaperTexture.fromId(p[Keys.paperTexture]),
                 launcherIcon = LauncherIconOption.fromId(p[Keys.launcherIcon]),
                 silentMode = p[Keys.silentMode] ?: false,
@@ -430,6 +464,7 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.appTheme] = next.appTheme.id
             p[Keys.arabicFont] = next.arabicFont.id
             p[Keys.englishFont] = next.englishFont.id
+            p[Keys.fluentFontChoiceId] = next.fluentFontChoiceId
             p[Keys.fontSizePreset] = next.fontSizePreset.name
             p[Keys.readerFontSizeSp] = next.readerFontSizeSp.coerceIn(14, 24)
             p[Keys.lineSpacingPreset] = next.lineSpacingPreset.name
@@ -452,6 +487,7 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.instinctDirectUrl] = next.instinctDirectUrl
             p[Keys.instinctEndpointUrl] = next.instinctEndpointUrl
             p[Keys.instinctApiKey] = next.instinctApiKey
+            p[Keys.geminiApiKey] = next.geminiApiKey
             p[Keys.telegramBotToken] = next.telegramBotToken
             p[Keys.telegramChatId] = next.telegramChatId
             p[Keys.notificationEmail] = next.notificationEmail
@@ -461,9 +497,12 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.activityHeatmapJson] = encodeIntMap(next.activityHeatmap)
             p[Keys.mistakeCountsJson] = encodeIntMap(next.mistakeCounts)
             p[Keys.wordBlitzHighScore] = next.wordBlitzHighScore
+            p[Keys.completedDialoguesCount] = next.completedDialoguesCount
+            p[Keys.preferredImmersionMood] = next.preferredImmersionMood
             p[Keys.studyNotesJson] = encodeStringMap(next.studyNotes)
             p[Keys.bookProgressJson] = encodeIntMap(next.bookProgress)
             p[Keys.shapeTheme] = next.shapeTheme.id
+            p[Keys.fluentThemeStyleId] = next.fluentThemeStyleId
             p[Keys.paperTexture] = next.paperTexture.id
             p[Keys.launcherIcon] = next.launcherIcon.id
             p[Keys.silentMode] = next.silentMode

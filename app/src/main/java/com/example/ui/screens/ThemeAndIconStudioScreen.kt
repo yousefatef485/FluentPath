@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,8 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +39,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,24 +56,53 @@ import com.example.ui.components.LiveIconKind
 import com.example.ui.components.LiveThemeIcon
 import com.example.ui.theme.AppShapeThemeEngine
 import com.example.ui.theme.AppThemedCard
+import com.example.ui.theme.FluentFontChoice
+import com.example.ui.theme.FluentThemeGalleryCard
+import com.example.ui.theme.FluentThemeStyle
+
+private enum class ThemeGalleryFilter(val labelAr: String) {
+    ALL("الكل (24)"),
+    LIGHT("نهاري (16)"),
+    DARK("ليلي (8)")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeAndIconStudioScreen(
     settings: AppSettings,
     onSelectShapeTheme: (AppShapeTheme) -> Unit,
+    onSelectFluentStyle: (FluentThemeStyle) -> Unit = {},
+    onSelectFontChoice: (FluentFontChoice) -> Unit = {},
     onSelectLauncherIcon: (LauncherIconOption) -> Unit,
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
+    val activeFluentStyle = remember(settings.fluentThemeStyleId) {
+        FluentThemeStyle.fromKey(settings.fluentThemeStyleId)
+    }
+    val activeFontChoice = remember(settings.fluentFontChoiceId) {
+        FluentFontChoice.fromKey(settings.fluentFontChoiceId)
+    }
+    var filter by remember { mutableStateOf(ThemeGalleryFilter.ALL) }
+    val filteredStyles = remember(filter) {
+        when (filter) {
+            ThemeGalleryFilter.ALL -> FluentThemeStyle.entries
+            ThemeGalleryFilter.LIGHT -> FluentThemeStyle.entries.filter { !it.isDark }
+            ThemeGalleryFilter.DARK -> FluentThemeStyle.entries.filter { it.isDark }
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("استوديو الأشكال والأيقونات الحية", fontWeight = FontWeight.Bold)
+                        Text("استوديو الثيمات والأيقونات الحية", fontWeight = FontWeight.Bold)
                         Text(
-                            "Live Icons & Multi-Shape Theme Engine (0MB)",
+                            "24 Visual Themes · Offline Kufic/Times Fonts · Live Icons",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -81,14 +119,16 @@ fun ThemeAndIconStudioScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            item(span = { GridItemSpan(2) }) {
                 AppThemedCard(shapeTheme = settings.shapeTheme, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -108,12 +148,16 @@ fun ThemeAndIconStudioScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "الثيم الهندسي النشط: ${settings.shapeTheme.labelAr}",
+                                text = if (activeFluentStyle != null) {
+                                    "الثيم النشط: #${activeFluentStyle.id} ${activeFluentStyle.titleAr}"
+                                } else {
+                                    "الثيم الهندسي النشط: ${settings.shapeTheme.labelAr}"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "يتغير شكل البطاقات والحدود والألوان والخلفيات المتحركة فورياً دون أي حجم إضافي.",
+                                text = "اختر من بين 24 تصميماً متكاملاً (خلفيات متدرجة، حواف نيو-بروتاليست، زجاجية، وHUD تقني) بدون أي حجم إضافي.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -122,153 +166,249 @@ fun ThemeAndIconStudioScreen(
                 }
             }
 
-            item {
-                Text(
-                    "1. اختر شكل وهوية التطبيق (6 أشكال تفاعلية)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+            item(span = { GridItemSpan(2) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "1. معرض الثيمات الـ 24 الكامل (24 Complete Theme Styles)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeGalleryFilter.entries.forEach { f ->
+                            FilterChip(
+                                selected = filter == f,
+                                onClick = { filter = f },
+                                label = { Text(f.labelAr) },
+                                modifier = Modifier.testTag("fluent_theme_filter_${f.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            items(filteredStyles, key = { it.id }) { style ->
+                FluentThemeGalleryCard(
+                    style = style,
+                    isSelected = activeFluentStyle == style,
+                    onSelectStyle = onSelectFluentStyle
                 )
             }
 
-            items(AppShapeTheme.entries) { themeOption ->
-                val selected = settings.shapeTheme == themeOption
-                val previewShapes = AppShapeThemeEngine.shapesFor(themeOption)
-                val previewSwatch = when (themeOption) {
-                    AppShapeTheme.STONE -> Triple(Color(0xFF7C5836), Color(0xFFEADBC8), "حواف مشطوفة ثلاثية الأبعاد وتدرجات صخرية دافئة")
-                    AppShapeTheme.RIVER -> Triple(Color(0xFF0E7490), Color(0xFFCFFAFE), "أمواج مائية متحركة وزوايا عضوية انسيابية")
-                    AppShapeTheme.CRYSTAL -> Triple(Color(0xFF4338CA), Color(0xFFE0E7FF), "بطاقات بلورية متعددة الأضلاع مع انعكاس ضوئي")
-                    AppShapeTheme.NATURE -> Triple(Color(0xFF15803D), Color(0xFFDCFCE7), "أشكال أوراق الشجر والأخشاب الهادئة")
-                    AppShapeTheme.OBSIDIAN_GOLD -> Triple(Color(0xFFD4AF37), Color(0xFF141417), "ثيم داكن فاخر بإطارات ذهبية لامعة")
-                    AppShapeTheme.CLASSIC -> Triple(Color(0xFF0284C7), Color(0xFFE0F2FE), "التصميم العصري المتوازن والواضح")
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("shape_theme_${themeOption.id}")
-                        .clickable { onSelectShapeTheme(themeOption) },
-                    shape = previewShapes.medium,
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (selected) 2.2.dp else 1.dp,
-                        color = if (selected) previewSwatch.first else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    tonalElevation = if (selected) 4.dp else 1.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            item(span = { GridItemSpan(2) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "2. حزم الخطوط الكلاسيكية والمزدوجة (Offline Typography)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "خطوط محلية مدمجة بالكامل (الكوفي العربي + تايمز نيو رومان Tinos) تعمل Offline 100%.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .background(previewSwatch.second, previewShapes.small),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Palette,
-                                contentDescription = themeOption.labelEn,
-                                tint = previewSwatch.first
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "${themeOption.labelAr} · ${themeOption.labelEn}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                previewSwatch.third,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "2. أيقونة التطبيق على شاشة الهاتف (Dynamic Launcher Icon)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "يمكنك تغيير أيقونة FluentPath الخارجية لتتطابق مع ذوقك (قد يعيد النظام تحديث شاشة التطبيقات خلال لحظات).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    items(LauncherIconOption.entries) { iconOpt ->
-                        val isSelected = settings.launcherIcon == iconOpt
-                        val badgeColor = when (iconOpt) {
-                            LauncherIconOption.DEFAULT -> Color(0xFF0284C7)
-                            LauncherIconOption.STONE -> Color(0xFF8C7B65)
-                            LauncherIconOption.RIVER -> Color(0xFF06B6D4)
-                            LauncherIconOption.CRYSTAL -> Color(0xFF4F46E5)
-                            LauncherIconOption.GOLD -> Color(0xFFD4AF37)
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .width(136.dp)
-                                .testTag("launcher_icon_${iconOpt.id}")
-                                .clickable { onSelectLauncherIcon(iconOpt) },
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                if (isSelected) 2.dp else 1.dp,
-                                if (isSelected) badgeColor else MaterialTheme.colorScheme.outlineVariant
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        items(FluentFontChoice.entries) { choice ->
+                            val isSelected = activeFontChoice == choice
+                            Surface(
+                                modifier = Modifier
+                                    .width(210.dp)
+                                    .testTag("font_choice_${choice.name.lowercase()}")
+                                    .clickable { onSelectFontChoice(choice) },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .background(badgeColor, CircleShape),
-                                    contentAlignment = Alignment.Center
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    LiveThemeIcon(
-                                        kind = when (iconOpt) {
-                                            LauncherIconOption.RIVER -> LiveIconKind.RIVER_DROP
-                                            LauncherIconOption.CRYSTAL -> LiveIconKind.CRYSTAL_PRISM
-                                            LauncherIconOption.STONE -> LiveIconKind.BOOK_FLIP
-                                            LauncherIconOption.GOLD -> LiveIconKind.AI_COMPASS_STAR
-                                            LauncherIconOption.DEFAULT -> LiveIconKind.STREAK_FLAME
-                                        },
-                                        size = 26.dp,
-                                        tint = Color.White,
-                                        contentDescription = iconOpt.labelEn
+                                    Text(
+                                        text = choice.titleAr,
+                                        fontFamily = choice.family,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = choice.titleEn,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = if (isSelected) "✓ مُفعّل الآن" else "تطبيق الخط",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(
-                                    iconOpt.labelAr,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(span = { GridItemSpan(2) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "3. الهندسة السريعة للإطارات (6 Shape Geometries)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(AppShapeTheme.entries) { themeOption ->
+                            val selected = activeFluentStyle == null && settings.shapeTheme == themeOption
+                            val previewShapes = AppShapeThemeEngine.shapesFor(themeOption)
+                            val accent = when (themeOption) {
+                                AppShapeTheme.STONE -> Color(0xFF7C5836)
+                                AppShapeTheme.RIVER -> Color(0xFF0E7490)
+                                AppShapeTheme.CRYSTAL -> Color(0xFF4338CA)
+                                AppShapeTheme.NATURE -> Color(0xFF15803D)
+                                AppShapeTheme.OBSIDIAN_GOLD -> Color(0xFFD4AF37)
+                                AppShapeTheme.CLASSIC -> Color(0xFF0284C7)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .width(154.dp)
+                                    .testTag("shape_theme_${themeOption.id}")
+                                    .clickable { onSelectShapeTheme(themeOption) },
+                                shape = previewShapes.medium,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    width = if (selected) 2.2.dp else 1.dp,
+                                    color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
                                 )
-                                Text(
-                                    if (isSelected) "نشطة الآن ✓" else "تطبيق الأيقونة",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Palette,
+                                        contentDescription = themeOption.labelEn,
+                                        tint = accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            themeOption.labelAr,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            themeOption.labelEn,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (selected) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(span = { GridItemSpan(2) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "4. الأيقونات الحية المتغيرة (8 Live Adaptive Icons)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "تتبدل الأيقونة تلقائياً مع النمط المختار، أو يمكنك تثبيت أي أيقونة يدوياً دون إغلاق التطبيق.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(LauncherIconOption.entries) { iconOpt ->
+                            val isSelected = settings.launcherIcon == iconOpt
+                            val (badgeColor, fgTint) = when (iconOpt) {
+                                LauncherIconOption.DEFAULT -> Color(0xFF091326) to Color(0xFFF59E0B)
+                                LauncherIconOption.SKY -> Color(0xFF0284C7) to Color.White
+                                LauncherIconOption.EMERALD -> Color(0xFF0F3D2E) to Color(0xFFD4AF37)
+                                LauncherIconOption.CYAN -> Color(0xFF060D14) to Color(0xFF06B6D4)
+                                LauncherIconOption.PURPLE -> Color(0xFF24114A) to Color(0xFFC084FC)
+                                LauncherIconOption.COPPER -> Color(0xFF1E1814) to Color(0xFFD97736)
+                                LauncherIconOption.SAND -> Color(0xFFEDE2CE) to Color(0xFF291D12)
+                                LauncherIconOption.MINIMAL -> Color(0xFFFAFAFA) to Color(0xFF09090B)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .width(136.dp)
+                                    .testTag("launcher_icon_${iconOpt.id}")
+                                    .clickable { onSelectLauncherIcon(iconOpt) },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) fgTint else MaterialTheme.colorScheme.outlineVariant
                                 )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(badgeColor, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LiveThemeIcon(
+                                            kind = when (iconOpt) {
+                                                LauncherIconOption.DEFAULT -> LiveIconKind.AI_COMPASS_STAR
+                                                LauncherIconOption.SKY -> LiveIconKind.RIVER_DROP
+                                                LauncherIconOption.EMERALD -> LiveIconKind.STREAK_FLAME
+                                                LauncherIconOption.CYAN -> LiveIconKind.CRYSTAL_PRISM
+                                                LauncherIconOption.PURPLE -> LiveIconKind.CRYSTAL_PRISM
+                                                LauncherIconOption.COPPER -> LiveIconKind.BOOK_FLIP
+                                                LauncherIconOption.SAND -> LiveIconKind.BOOK_FLIP
+                                                LauncherIconOption.MINIMAL -> LiveIconKind.STREAK_FLAME
+                                            },
+                                            size = 26.dp,
+                                            tint = fgTint,
+                                            contentDescription = iconOpt.labelEn
+                                        )
+                                    }
+                                    Text(
+                                        iconOpt.labelAr,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        if (isSelected) "نشطة الآن ✓" else "تطبيق الأيقونة",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

@@ -36,7 +36,7 @@
     <string name="show_arabic_toggle">Show Arabic</string>
     <string name="hide_arabic_toggle">Hide Arabic</string>
     <string name="offline_banner_title">Offline Mode Active</string>
-    <string name="offline_banner_desc">Core dictionary, books, flashcards, and offline voice work 100% offline. Reconnect for AI features.</string>
+    <string name="offline_banner_desc">Core dictionary, books, immersion stories, and offline voice work 100% offline. Reconnect for AI features.</string>
 
     <!-- Content Descriptions -->
     <string name="cd_app_logo">FluentPath logo</string>
@@ -51,8 +51,13 @@
     <string name="cd_language_switch">Switch App Language</string>
     <string name="cd_typography">Open Reader Typography</string>
 
-    <!-- Learn Screen & Daily Challenge -->
+    <!-- Learn Screen & Daily Immersion -->
     <string name="learn_header_title">Your Learning Path</string>
+    <string name="daily_immersion_hero_title">Today\'s Session • 4 Min</string>
+    <string name="daily_immersion_hero_subtitle">Calm story listening, natural dialogue, and 3-turn practice — zero flashcards</string>
+    <string name="daily_immersion_cta">Start Today\'s Session (4 Min)</string>
+    <string name="quick_audio_library">Audio Library</string>
+    <string name="quick_translator">Translator</string>
     <string name="daily_challenge_title">3-Minute Daily Challenge</string>
     <string name="daily_challenge_subtitle">5 rapid mixed questions · Earn bonus combo XP</string>
     <string name="daily_challenge_start">Start Challenge</string>
@@ -65,10 +70,10 @@
     <string name="notes_saved_status">Note saved &amp; synced</string>
 
     <!-- Practice & Commute Mode -->
-    <string name="practice_flashcards">Flashcards</string>
+    <string name="practice_flashcards">Immersion</string>
     <string name="practice_reading">Reading</string>
     <string name="practice_speaking">Speaking</string>
-    <string name="swipe_hint">Swipe right = Easy / Mastered  ·  Swipe left = Again</string>
+    <string name="swipe_hint">Listen calmly in context and practice naturally</string>
     <string name="commute_mode_title">Commute Mode (Background Audio)</string>
     <string name="commute_mode_subtitle">Hands-free English + Arabic audio loop with lock-screen controls</string>
     <string name="commute_mode_start">Start Commute Audio</string>

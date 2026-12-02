@@ -22,11 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
@@ -41,14 +44,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +80,8 @@ import com.example.data.StoryBook
 import com.example.data.SyntaxSegment
 import com.example.data.WordBookmark
 import com.example.data.YouTubePlaylistRow
+import com.example.data.room.BookEntity
+import com.example.data.room.CachedGlobalBookEntity
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.EnglishLtrBlock
@@ -83,6 +90,7 @@ import com.example.ui.components.FahhemniChipButton
 import com.example.ui.theme.PhoneticTextStyle
 import com.example.util.ExternalLinksHelper
 import com.example.viewmodel.BookImportProgress
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryToolsScreen(
@@ -124,16 +132,48 @@ fun LibraryToolsScreen(
     onDeletePlaylist: (String) -> Unit,
     onOpenCameraTranslator: () -> Unit = {},
     onOpenDocumentTranslator: () -> Unit = {},
-    onOpenSpecialtyPacks: () -> Unit = {}
+    onOpenSpecialtyPacks: () -> Unit = {},
+    roomBooks: List<BookEntity> = emptyList(),
+    cachedGlobalCatalog: List<CachedGlobalBookEntity> = emptyList(),
+    onSearchGlobalBooks: suspend (String) -> Result<List<CachedGlobalBookEntity>> = { Result.success(emptyList()) },
+    onDownloadGlobalBook: suspend (CachedGlobalBookEntity) -> Result<BookEntity> = {
+        Result.failure(UnsupportedOperationException("Global download not wired"))
+    }
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = activeTab) {
-            Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text(stringResource(R.string.lib_tab_books), maxLines = 1) })
-            Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text(stringResource(R.string.lib_tab_dictionary), maxLines = 1) })
-            Tab(selected = activeTab == 2, onClick = { activeTab = 2 }, text = { Text(stringResource(R.string.lib_tab_labs), maxLines = 1) })
-            Tab(selected = activeTab == 3, onClick = { activeTab = 3 }, text = { Text(stringResource(R.string.lib_tab_youtube), maxLines = 1) })
+        ScrollableTabRow(selectedTabIndex = activeTab, edgePadding = 8.dp) {
+            Tab(
+                selected = activeTab == 0,
+                onClick = { activeTab = 0 },
+                text = { Text(stringResource(R.string.lib_tab_books), maxLines = 1) },
+                modifier = Modifier.testTag("lib_tab_books")
+            )
+            Tab(
+                selected = activeTab == 1,
+                onClick = { activeTab = 1 },
+                text = { Text("استكشف المكتبة العالمية", maxLines = 1) },
+                modifier = Modifier.testTag("lib_tab_global_library")
+            )
+            Tab(
+                selected = activeTab == 2,
+                onClick = { activeTab = 2 },
+                text = { Text(stringResource(R.string.lib_tab_dictionary), maxLines = 1) },
+                modifier = Modifier.testTag("lib_tab_dictionary")
+            )
+            Tab(
+                selected = activeTab == 3,
+                onClick = { activeTab = 3 },
+                text = { Text(stringResource(R.string.lib_tab_labs), maxLines = 1) },
+                modifier = Modifier.testTag("lib_tab_labs")
+            )
+            Tab(
+                selected = activeTab == 4,
+                onClick = { activeTab = 4 },
+                text = { Text(stringResource(R.string.lib_tab_youtube), maxLines = 1) },
+                modifier = Modifier.testTag("lib_tab_youtube")
+            )
         }
 
         when (activeTab) {
@@ -141,6 +181,7 @@ fun LibraryToolsScreen(
                 grammarBook = grammarBook,
                 storyBook = storyBook,
                 importedBooks = importedBooks,
+                roomBooks = roomBooks,
                 importProgress = bookImportProgress,
                 onOpenBook = onOpenBook,
                 onImportBook = onImportBook,
@@ -149,7 +190,14 @@ fun LibraryToolsScreen(
                 onOpenDocumentTranslator = onOpenDocumentTranslator,
                 onOpenSpecialtyPacks = onOpenSpecialtyPacks
             )
-            1 -> DictionaryAndBookmarksTab(
+            1 -> GlobalLibraryExploreTab(
+                roomBooks = roomBooks,
+                cachedCatalog = cachedGlobalCatalog,
+                onSearchGlobalBooks = onSearchGlobalBooks,
+                onDownloadGlobalBook = onDownloadGlobalBook,
+                onOpenBook = onOpenBook
+            )
+            2 -> DictionaryAndBookmarksTab(
                 accentCode = accentCode,
                 bookmarks = bookmarks,
                 dictWords = dictWords,
@@ -164,7 +212,7 @@ fun LibraryToolsScreen(
                 onSpeak = onSpeak,
                 onOpenFahhemni = onOpenFahhemni
             )
-            2 -> InteractiveLabsView(
+            3 -> InteractiveLabsView(
                 settings = settings,
                 dictWordsPool = dictWords,
                 syntaxSegments = syntaxSegments,
@@ -176,7 +224,7 @@ fun LibraryToolsScreen(
                 onAwardLabXp = onAwardLabXp,
                 onLogMistake = onLogMistake
             )
-            3 -> YouTubeHubTab(
+            4 -> YouTubeHubTab(
                 playlists = youtubePlaylists,
                 selectedVideos = selectedPlaylistVideos,
                 syncing = youtubeSyncing,
@@ -195,6 +243,7 @@ private fun BooksAndImporterTab(
     grammarBook: GrammarBook?,
     storyBook: StoryBook?,
     importedBooks: List<ImportedBookRow>,
+    roomBooks: List<BookEntity>,
     importProgress: BookImportProgress,
     onOpenBook: (OpenBookTarget) -> Unit,
     onImportBook: (Uri, Boolean) -> Unit,
@@ -316,6 +365,43 @@ private fun BooksAndImporterTab(
                         Column(modifier = Modifier.weight(1f)) {
                             EnglishText(sb.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             ArabicTextBlock("${sb.arabicTitle} · ${sb.chapters.size} قصة", color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Downloaded Global Books stored in Room
+        val downloadedGlobalBooks = roomBooks.filter { it.source.startsWith("global_") }
+        if (downloadedGlobalBooks.isNotEmpty()) {
+            item {
+                Text(
+                    "🌐 كتب عالمية محفوظة أوفلاين (${downloadedGlobalBooks.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(downloadedGlobalBooks, key = { it.id }) { book ->
+                Card(
+                    onClick = { onOpenBook(OpenBookTarget.RoomBook(book.id, book.title)) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier.fillMaxWidth().testTag("offline_global_book_${book.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            EnglishText(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "${book.arabicTitle.ifBlank { book.description }} · ${book.totalChapters} فصول محفوظة",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -674,6 +760,242 @@ private fun YouTubeHubTab(
                         ArabicTextBlock(ch.subtitleAr, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalLibraryExploreTab(
+    roomBooks: List<BookEntity>,
+    cachedCatalog: List<CachedGlobalBookEntity>,
+    onSearchGlobalBooks: suspend (String) -> Result<List<CachedGlobalBookEntity>>,
+    onDownloadGlobalBook: suspend (CachedGlobalBookEntity) -> Result<BookEntity>,
+    onOpenBook: (OpenBookTarget) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("Sherlock Holmes") }
+    var searchResults by remember { mutableStateOf<List<CachedGlobalBookEntity>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var downloadingId by remember { mutableStateOf<String?>(null) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    fun triggerSearch(q: String) {
+        val trimmed = q.trim()
+        if (trimmed.isBlank()) return
+        query = trimmed
+        searching = true
+        statusMsg = null
+        scope.launch {
+            onSearchGlobalBooks(trimmed)
+                .onSuccess { list ->
+                    searchResults = list
+                    if (list.isEmpty()) statusMsg = "لم يتم العثور على نتائج مطابقة لـ «$trimmed»"
+                }
+                .onFailure { err ->
+                    statusMsg = err.localizedMessage ?: "تعذر الاتصال بالمكتبة العالمية — يتم عرض المحفوظ محلياً"
+                }
+            searching = false
+        }
+    }
+
+    val displayedBooks = if (searchResults.isNotEmpty()) searchResults else cachedCatalog
+    val quickChips = listOf("Sherlock Holmes", "Mystery", "Geology", "Science")
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = "استكشف المكتبة العالمية (Gutendex & Open Library)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = "ابحث مجاناً بدون مفاتيح، وحمّل الروايات والكتب العلمية في Room للقراءة أوفلاين.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text("ابحث عن كتاب أو موضوع...") },
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            modifier = Modifier.weight(1f).testTag("global_library_search_input")
+                        )
+                        Button(
+                            onClick = { triggerSearch(query) },
+                            enabled = !searching && query.isNotBlank(),
+                            modifier = Modifier.height(52.dp).testTag("global_library_search_btn")
+                        ) {
+                            Text("بحث")
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickChips.forEach { topic ->
+                            FilterChip(
+                                selected = query.equals(topic, ignoreCase = true),
+                                onClick = { triggerSearch(topic) },
+                                label = { Text(topic) },
+                                modifier = Modifier.testTag("global_quick_chip_$topic")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (searching) {
+            item {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+
+        statusMsg?.let { msg ->
+            item {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        if (displayedBooks.isEmpty() && !searching) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ابدأ باختيار أحد الموضوعات السريعة أعلاه مثل Sherlock Holmes أو Geology.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        items(displayedBooks, key = { it.id }) { book ->
+            val downloadedBookId = book.localBookId.ifBlank { "global_${book.id}" }
+            val isSaved = book.isDownloaded || roomBooks.any { it.id == downloadedBookId }
+            val isDownloadingThis = downloadingId == book.id
+            val sourceLabel = if (book.source.equals("gutendex", ignoreCase = true)) "Gutendex • نص كامل" else "Open Library"
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth().testTag("global_book_card_${book.id}")
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EnglishLtrBlock(modifier = Modifier.weight(1f)) {
+                            Column {
+                                EnglishText(
+                                    text = book.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                EnglishText(
+                                    text = book.author,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = sourceLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    if (book.subjects.isNotBlank()) {
+                        EnglishText(
+                            text = book.subjects,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    if (isSaved) {
+                        FilledTonalButton(
+                            onClick = { onOpenBook(OpenBookTarget.RoomBook(downloadedBookId, book.title)) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("read_global_book_${book.id}")
+                        ) {
+                            Icon(Icons.Rounded.AutoStories, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("اقرأ أوفلاين الآن")
+                        }
+                    } else if (book.downloadUrl.isNotBlank()) {
+                        Button(
+                            onClick = {
+                                if (downloadingId == null) {
+                                    downloadingId = book.id
+                                    statusMsg = null
+                                    scope.launch {
+                                        onDownloadGlobalBook(book)
+                                            .onSuccess { saved ->
+                                                statusMsg = "✅ تم حفظ «${saved.title}» للقراءة أوفلاين"
+                                            }
+                                            .onFailure { err ->
+                                                statusMsg = err.localizedMessage ?: "تعذر تحميل الكتاب"
+                                            }
+                                        downloadingId = null
+                                    }
+                                }
+                            },
+                            enabled = !isDownloadingThis,
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("download_global_book_${book.id}")
+                        ) {
+                            if (isDownloadingThis) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("جاري التحميل إلى Room...")
+                            } else {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("تحميل للقراءة أوفلاين")
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "سجل وصفي من Open Library (المؤلف والموضوع محفوظان أوفلاين)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
