@@ -27,6 +27,32 @@ data class CachedGeoRockEntity(
     val lithology: String = "",
     val age: String = "",
     val description: String = "",
+    val imageUrl: String = "",
+    val cachedAtEpochMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cached_geo_minerals")
+data class CachedGeoMineralEntity(
+    @PrimaryKey val nameEn: String,
+    val nameAr: String = "",
+    val formula: String = "",
+    val crystalSystem: String = "",
+    val mohsHardness: Double = 0.0,
+    val luster: String = "",
+    val streak: String = "",
+    val cleavage: String = "",
+    val category: String = "",
+    val descriptionEn: String = "",
+    val descriptionAr: String = "",
+    val imageUrl: String = "",
+    val source: String = "Macrostrat",
+    val cachedAtEpochMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cached_geo_images")
+data class CachedGeoImageEntity(
+    @PrimaryKey val title: String,
+    val imageUrl: String,
     val cachedAtEpochMs: Long = System.currentTimeMillis()
 )
 

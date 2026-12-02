@@ -472,18 +472,34 @@ fun DictionaryEntrySheet(
     onToggleBookmark: () -> Unit,
     onOpenFahhemni: (() -> Unit)? = null,
     onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
-    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null,
+    onTranslateWordToArabic: (suspend (String) -> String)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val showIpa = LocalFluentTypographyConfig.current.showIpa
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    var resolvedArabicMeaning by remember(entry.word, entry.arabicMeaning) {
+        mutableStateOf(entry.arabicMeaning)
+    }
     var globalWord by remember(entry.word) { mutableStateOf<CachedWordEntity?>(null) }
     var globalLoading by remember(entry.word) { mutableStateOf(false) }
     var wikiEntity by remember(entry.word) { mutableStateOf<CachedWikiEntity?>(null) }
     var wikiLoading by remember(entry.word) { mutableStateOf(false) }
     var wikiError by remember(entry.word) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(entry.word, entry.arabicMeaning, onTranslateWordToArabic) {
+        val needsTranslation = entry.arabicMeaning.isBlank() ||
+            entry.arabicMeaning.contains("جاري الترجمة") ||
+            entry.arabicMeaning.contains("اضغط فهمني")
+        if (needsTranslation && onTranslateWordToArabic != null) {
+            val ar = runCatching { onTranslateWordToArabic(entry.word) }.getOrNull().orEmpty().trim()
+            if (ar.isNotBlank() && !ar.equals(entry.word, ignoreCase = true)) {
+                resolvedArabicMeaning = ar
+            }
+        }
+    }
 
     LaunchedEffect(entry.word, onLookupGlobalWord) {
         if (onLookupGlobalWord != null) {
@@ -542,14 +558,16 @@ fun DictionaryEntrySheet(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    ArabicTextBlock(
-                        text = entry.arabicMeaning,
-                        isTitle = true,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    Text(
+                        text = resolvedArabicMeaning,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.testTag("sheet_arabic_meaning")
                     )
                 }
             }

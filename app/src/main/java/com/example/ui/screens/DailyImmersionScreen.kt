@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -109,7 +110,9 @@ fun DailyImmersionScreen(
     onCompleteSession: (ImmersionMood, List<String>, Int) -> Unit,
     onBack: () -> Unit,
     onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
-    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null
+    onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null,
+    onTranslateSentence: (suspend (String) -> String)? = null,
+    onTranslateWordToArabic: (suspend (String) -> String)? = onTranslateSentence
 ) {
     BackHandler {
         onStopSpeech()
@@ -209,6 +212,8 @@ fun DailyImmersionScreen(
                         onLookupWordOffline = onLookupWordOffline,
                         onLookupGlobalWord = onLookupGlobalWord,
                         onLookupWikipedia = onLookupWikipedia,
+                        onTranslateSentence = onTranslateSentence,
+                        onTranslateWordToArabic = onTranslateWordToArabic,
                         onRecordContextWordSilently = onRecordContextWordSilently,
                         onSpeak = onSpeak,
                         onStopSpeech = onStopSpeech,
@@ -289,6 +294,8 @@ private fun StageOneContextListenRead(
     onLookupWordOffline: suspend (String) -> DictionaryEntry?,
     onLookupGlobalWord: (suspend (String) -> Result<CachedWordEntity>)? = null,
     onLookupWikipedia: (suspend (String) -> Result<CachedWikiEntity>)? = null,
+    onTranslateSentence: (suspend (String) -> String)? = null,
+    onTranslateWordToArabic: (suspend (String) -> String)? = null,
     onRecordContextWordSilently: (String, DictionaryEntry?) -> Unit,
     onSpeak: (text: String, rate: Float, onDone: (() -> Unit)?) -> Unit,
     onStopSpeech: () -> Unit,
@@ -298,7 +305,14 @@ private fun StageOneContextListenRead(
     var activeSentenceIdx by remember(session) { mutableIntStateOf(0) }
     var isAutoPlaying by remember(session) { mutableStateOf(false) }
     var playbackRate by remember(settings.speechSpeed) { mutableFloatStateOf(settings.speechSpeed) }
-    var showArabicSummary by remember(session) { mutableStateOf(true) }
+    var showArabicTranslations by remember(session) { mutableStateOf(true) }
+    val sentenceTranslations = remember(session) {
+        mutableStateMapOf<Int, String>().apply {
+            session.sentenceTranslationsAr.forEachIndexed { idx, ar ->
+                if (ar.isNotBlank()) put(idx, ar)
+            }
+        }
+    }
     var bubbleWord by remember(session) { mutableStateOf<DictionaryEntry?>(null) }
     var bubbleGlobalWord by remember(session) { mutableStateOf<CachedWordEntity?>(null) }
     var bubbleWiki by remember(session) { mutableStateOf<CachedWikiEntity?>(null) }
@@ -330,6 +344,20 @@ private fun StageOneContextListenRead(
         if (settings.autoPlayAudio && !settings.silentMode && session.sentences.isNotEmpty()) {
             isAutoPlaying = true
             playSentenceAt(0, true)
+        }
+    }
+
+    // Populate any missing per-sentence Arabic translations on demand
+    LaunchedEffect(session, showArabicTranslations, onTranslateSentence) {
+        if (showArabicTranslations && onTranslateSentence != null) {
+            session.sentences.forEachIndexed { idx, sentence ->
+                if (sentenceTranslations[idx].isNullOrBlank()) {
+                    val translated = runCatching { onTranslateSentence(sentence) }.getOrNull().orEmpty().trim()
+                    if (translated.isNotBlank() && !translated.equals(sentence, ignoreCase = true)) {
+                        sentenceTranslations[idx] = translated
+                    }
+                }
+            }
         }
     }
 
@@ -380,48 +408,75 @@ private fun StageOneContextListenRead(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // Primary Listen button on its own full-width row to avoid cramped wrapping
+                Button(
+                    onClick = {
+                        if (isAutoPlaying) {
+                            isAutoPlaying = false
+                            onStopSpeech()
+                        } else {
+                            isAutoPlaying = true
+                            playSentenceAt(activeSentenceIdx, true)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("immersion_play_toggle_btn")
+                ) {
+                    Icon(
+                        if (isAutoPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isAutoPlaying) "إيقاف الاستماع" else "استمع للفقرة",
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                // Speed & Translation Toggle on a dedicated equal-width horizontal row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = {
-                            if (isAutoPlaying) {
-                                isAutoPlaying = false
-                                onStopSpeech()
-                            } else {
-                                isAutoPlaying = true
-                                playSentenceAt(activeSentenceIdx, true)
-                            }
-                        },
-                        modifier = Modifier.testTag("immersion_play_toggle_btn")
-                    ) {
-                        Icon(
-                            if (isAutoPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isAutoPlaying) "إيقاف الاستماع" else "استمع للفقرة")
-                    }
-
                     FilledTonalButton(
                         onClick = {
                             playbackRate = if (playbackRate < 0.95f) 1.0f else 0.85f
-                        }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("immersion_speed_btn")
                     ) {
-                        Text(if (playbackRate < 0.95f) "0.85x هادئ" else "1.0x طبيعي")
+                        Text(
+                            text = if (playbackRate < 0.95f) "0.85x هادئ" else "1.0x طبيعي",
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
 
-                    TextButton(onClick = { showArabicSummary = !showArabicSummary }) {
-                        Text(if (showArabicSummary) "إخفاء الملخص" else "ملخص عربي")
+                    FilledTonalButton(
+                        onClick = { showArabicTranslations = !showArabicTranslations },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("immersion_toggle_translation_btn")
+                    ) {
+                        Text(
+                            text = if (showArabicTranslations) "إخفاء الترجمة" else "إظهار الترجمة",
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
         }
 
-        // In-place Floating Word Translation & Pronunciation Bubble
+        // In-place Floating Word Translation & Pronunciation Bubble (Bold Arabic Meaning First)
         AnimatedVisibility(
             visible = bubbleWord != null,
             enter = fadeIn(),
@@ -443,7 +498,7 @@ private fun StageOneContextListenRead(
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -482,11 +537,21 @@ private fun StageOneContextListenRead(
                                 }
                             }
                         }
-                        ArabicTextBlock(
-                            text = entry.arabicMeaning,
-                            isTitle = true,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = entry.arabicMeaning,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("immersion_word_arabic_meaning")
+                            )
+                        }
                         if (globalDefs.isNotEmpty()) {
                             EnglishLtrBlock(modifier = Modifier.fillMaxWidth()) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -628,19 +693,33 @@ private fun StageOneContextListenRead(
                                         onStopSpeech()
                                         scope.launch {
                                             val lookup = onLookupWordOffline(cleanWord)
-                                            val entry = lookup ?: DictionaryEntry(
+                                            val initialEntry = lookup ?: DictionaryEntry(
                                                 word = cleanWord,
                                                 phonetic = "",
-                                                arabicMeaning = "كلمة مفتاحية في السياق: ${session.titleAr}",
+                                                arabicMeaning = if (onTranslateWordToArabic != null) "جاري الترجمة للعربية..." else session.titleAr,
                                                 example = sentence,
                                                 category = session.mood.labelEn
                                             )
                                             bubbleGlobalWord = null
                                             bubbleWiki = null
                                             bubbleWikiError = null
-                                            bubbleWord = entry
+                                            bubbleWord = initialEntry
                                             onRecordContextWordSilently(cleanWord, lookup)
                                             onSpeak(cleanWord, playbackRate, null)
+
+                                            if (lookup == null && onTranslateWordToArabic != null) {
+                                                val arMeaning = runCatching { onTranslateWordToArabic(cleanWord) }
+                                                    .getOrNull().orEmpty().trim()
+                                                if (arMeaning.isNotBlank() && !arMeaning.equals(cleanWord, ignoreCase = true)) {
+                                                    val updated = initialEntry.copy(arabicMeaning = arMeaning)
+                                                    if (bubbleWord?.word.equals(cleanWord, ignoreCase = true)) {
+                                                        bubbleWord = updated
+                                                    }
+                                                } else if (bubbleWord?.word.equals(cleanWord, ignoreCase = true)) {
+                                                    bubbleWord = initialEntry.copy(arabicMeaning = "اضغط نبذة ويكيبيديا أو استمع للنطق")
+                                                }
+                                            }
+
                                             onLookupGlobalWord?.invoke(cleanWord)?.onSuccess {
                                                 bubbleGlobalWord = it
                                             }
@@ -657,11 +736,30 @@ private fun StageOneContextListenRead(
                             }
                         }
                     }
+
+                    if (showArabicTranslations) {
+                        val arSentence = sentenceTranslations[idx].orEmpty()
+                        if (arSentence.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                ArabicTextBlock(
+                                    text = arSentence,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .testTag("immersion_sentence_ar_$idx")
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        if (showArabicSummary && session.arabicSummary.isNotBlank()) {
+        if (showArabicTranslations && session.arabicSummary.isNotBlank()) {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),

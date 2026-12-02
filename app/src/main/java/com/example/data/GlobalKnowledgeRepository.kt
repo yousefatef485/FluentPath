@@ -3,6 +3,8 @@ package com.example.data
 import com.example.data.room.BookChapterEntity
 import com.example.data.room.BookEntity
 import com.example.data.room.BooksDao
+import com.example.data.room.CachedGeoImageEntity
+import com.example.data.room.CachedGeoMineralEntity
 import com.example.data.room.CachedGeoRockEntity
 import com.example.data.room.CachedGlobalBookEntity
 import com.example.data.room.CachedWikiEntity
@@ -42,6 +44,8 @@ class GlobalKnowledgeRepository(
 ) {
 
     fun observeCachedGeoRocks(): Flow<List<CachedGeoRockEntity>> = cacheDao.observeAllGeoRocks()
+
+    fun observeCachedGeoMinerals(): Flow<List<CachedGeoMineralEntity>> = cacheDao.observeAllGeoMinerals()
 
     fun observeCatalogBooks(): Flow<List<CachedGlobalBookEntity>> = cacheDao.observeCatalogBooks()
 
@@ -214,7 +218,13 @@ class GlobalKnowledgeRepository(
             .take(45)
 
         if (combined.isNotEmpty()) {
-            cacheDao.upsertGeoRocks(combined)
+            val enriched = combined.mapIndexed { idx, rock ->
+                val img = if (rock.imageUrl.isBlank() && idx < 12) {
+                    resolveWikipediaImageUrl(rock.name).orEmpty()
+                } else rock.imageUrl
+                if (img.isNotBlank()) rock.copy(imageUrl = img) else rock
+            }
+            cacheDao.upsertGeoRocks(enriched)
             return@withContext Result.success(cacheDao.getAllGeoRocksOnce())
         }
 
@@ -223,6 +233,208 @@ class GlobalKnowledgeRepository(
             Result.success(cached)
         } else {
             Result.failure(IllegalStateException("تعذر الوصول لخادم Macrostrat الآن"))
+        }
+    }
+
+    /**
+     * Resolves a real high-resolution specimen photo URL via Wikipedia PageImages API
+     * (no API key required) and caches the URL in Room for instant reuse.
+     */
+    suspend fun resolveWikipediaImageUrl(rawTitle: String): String? = withContext(Dispatchers.IO) {
+        val clean = cleanSpecimenTitle(rawTitle)
+        if (clean.length < 2) return@withContext null
+
+        cacheDao.getGeoImage(clean)?.let { cached ->
+            return@withContext cached.imageUrl.takeIf { it.isNotBlank() }
+        }
+
+        val encoded = URLEncoder.encode(clean.replace(" ", "_"), "UTF-8").replace("+", "%20")
+        val directUrl = "https://en.wikipedia.org/w/api.php?action=query&titles=$encoded&redirects=1&prop=pageimages&pithumbsize=600&format=json"
+        var resolved = runCatching {
+            val json = httpFetcher(
+                directUrl,
+                mapOf("User-Agent" to USER_AGENT, "Accept" to "application/json")
+            )
+            parseWikipediaPageImage(json)
+        }.getOrNull()
+
+        if (resolved.isNullOrBlank()) {
+            val searchEncoded = URLEncoder.encode("$clean mineral rock", "UTF-8")
+            val searchImgUrl = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=$searchEncoded&gsrlimit=1&prop=pageimages&pithumbsize=600&format=json"
+            resolved = runCatching {
+                val json = httpFetcher(
+                    searchImgUrl,
+                    mapOf("User-Agent" to USER_AGENT, "Accept" to "application/json")
+                )
+                parseWikipediaPageImage(json)
+            }.getOrNull()
+        }
+
+        if (!resolved.isNullOrBlank()) {
+            cacheDao.upsertGeoImage(CachedGeoImageEntity(title = clean, imageUrl = resolved))
+        }
+        resolved?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Searches massive global geology databases:
+     * 1) Macrostrat Minerals (`defs/minerals?all`) & Lithologies (`defs/lithologies?all`)
+     * 2) Wikipedia Geology Search (`list=search&srsearch={query}+mineral+geology`) + REST summary + PageImages
+     * Persists all discovered minerals & rocks into Room (`cached_geo_minerals` & `cached_geo_rocks`).
+     */
+    suspend fun searchAndCacheGlobalGeology(
+        rawQuery: String,
+        translationEngine: TranslationEngineManager? = null
+    ): Result<Pair<List<CachedGeoMineralEntity>, List<CachedGeoRockEntity>>> = withContext(Dispatchers.IO) {
+        val query = rawQuery.trim()
+        if (query.length < 2) {
+            return@withContext Result.failure(IllegalArgumentException("أدخل اسم معدن أو صخر للبحث العالمي"))
+        }
+
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val foundMinerals = mutableListOf<CachedGeoMineralEntity>()
+        val foundRocks = mutableListOf<CachedGeoRockEntity>()
+
+        // 1. Macrostrat Minerals
+        val macroMinerals = runCatching {
+            val json = httpFetcher(
+                "https://macrostrat.org/api/v2/defs/minerals?all",
+                mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT)
+            )
+            parseMacrostratMinerals(json, query)
+        }.getOrDefault(emptyList())
+
+        // 2. Macrostrat Lithologies matching query
+        val macroRocks = runCatching {
+            val json = httpFetcher(
+                "https://macrostrat.org/api/v2/defs/lithologies?all",
+                mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT)
+            )
+            parseMacrostratLithologies(json).filter {
+                it.name.contains(query, ignoreCase = true) ||
+                    it.lithology.contains(query, ignoreCase = true) ||
+                    it.description.contains(query, ignoreCase = true)
+            }
+        }.getOrDefault(emptyList())
+
+        // 3. Wikipedia Geology & Mineralogy Search API
+        val wikiSearchJson = runCatching {
+            httpFetcher(
+                "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encoded}+mineral+geology&srlimit=5&format=json",
+                mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT)
+            )
+        }.getOrNull()
+
+        val candidateTitles = linkedSetOf<String>()
+        candidateTitles.add(query.replaceFirstChar { it.uppercase() })
+        if (wikiSearchJson != null) {
+            candidateTitles.addAll(parseWikipediaSearchTitles(wikiSearchJson))
+        }
+
+        for (title in candidateTitles.take(5)) {
+            val clean = cleanSpecimenTitle(title)
+            if (clean.length < 2) continue
+            val wikiSummary = runCatching {
+                val formatted = clean.replace(" ", "_")
+                val titleEnc = URLEncoder.encode(formatted, "UTF-8").replace("+", "%20")
+                val body = httpFetcher(
+                    "https://en.wikipedia.org/api/rest_v1/page/summary/$titleEnc",
+                    mapOf("User-Agent" to USER_AGENT, "Accept" to "application/json")
+                )
+                parseWikipediaResponse(clean, body)
+            }.getOrNull() ?: continue
+
+            val extractLower = wikiSummary.extract.lowercase(Locale.US)
+            val isGeoEntry = clean.equals(query, ignoreCase = true) ||
+                extractLower.contains("mineral") ||
+                extractLower.contains("rock") ||
+                extractLower.contains("igneous") ||
+                extractLower.contains("sedimentary") ||
+                extractLower.contains("metamorphic") ||
+                extractLower.contains("geolog") ||
+                extractLower.contains("crystal")
+
+            if (!isGeoEntry) continue
+
+            val imgUrl = resolveWikipediaImageUrl(wikiSummary.title).orEmpty()
+            val formula = extractChemicalFormula(wikiSummary.extract)
+            val isRock = extractLower.contains("igneous rock") ||
+                extractLower.contains("sedimentary rock") ||
+                extractLower.contains("metamorphic rock") ||
+                extractLower.contains("volcanic rock") ||
+                extractLower.contains("plutonic rock")
+
+            val nameAr = runCatching {
+                translationEngine?.translateEnToAr(wikiSummary.title, preferContextualAi = false).orEmpty()
+            }.getOrDefault("")
+            val descAr = runCatching {
+                translationEngine?.translateEnToAr(wikiSummary.extract.take(220), preferContextualAi = false).orEmpty()
+            }.getOrDefault("")
+
+            if (isRock) {
+                foundRocks.add(
+                    CachedGeoRockEntity(
+                        name = wikiSummary.title,
+                        lithology = inferRockCategory(extractLower),
+                        age = "Wikipedia & Macrostrat",
+                        description = if (descAr.isNotBlank() && !descAr.equals(wikiSummary.extract, ignoreCase = true)) {
+                            "$descAr\n${wikiSummary.extract}"
+                        } else wikiSummary.extract,
+                        imageUrl = imgUrl
+                    )
+                )
+            } else {
+                val matchingMacro = macroMinerals.firstOrNull {
+                    it.nameEn.equals(wikiSummary.title, ignoreCase = true) ||
+                        it.nameEn.contains(query, ignoreCase = true)
+                }
+                foundMinerals.add(
+                    CachedGeoMineralEntity(
+                        nameEn = wikiSummary.title,
+                        nameAr = nameAr.ifBlank { wikiSummary.title },
+                        formula = matchingMacro?.formula?.takeIf { it.isNotBlank() } ?: formula,
+                        crystalSystem = matchingMacro?.crystalSystem?.takeIf { it.isNotBlank() } ?: inferCrystalSystem(extractLower),
+                        mohsHardness = inferMohsHardness(wikiSummary.extract),
+                        luster = matchingMacro?.luster ?: "",
+                        category = matchingMacro?.category?.takeIf { it.isNotBlank() } ?: "Global Mineralogy",
+                        descriptionEn = wikiSummary.extract,
+                        descriptionAr = descAr,
+                        imageUrl = imgUrl,
+                        source = if (matchingMacro != null) "Macrostrat & Wikipedia" else "Wikipedia Geology"
+                    )
+                )
+            }
+        }
+
+        // Include remaining Macrostrat minerals that weren't in Wikipedia direct summary
+        for (m in macroMinerals) {
+            if (foundMinerals.none { it.nameEn.equals(m.nameEn, ignoreCase = true) }) {
+                val imgUrl = if (foundMinerals.size < 8) resolveWikipediaImageUrl(m.nameEn).orEmpty() else ""
+                foundMinerals.add(m.copy(imageUrl = imgUrl))
+            }
+        }
+        for (r in macroRocks) {
+            if (foundRocks.none { it.name.equals(r.name, ignoreCase = true) }) {
+                val imgUrl = if (foundRocks.size < 8) resolveWikipediaImageUrl(r.name).orEmpty() else ""
+                foundRocks.add(r.copy(imageUrl = imgUrl))
+            }
+        }
+
+        if (foundMinerals.isNotEmpty()) cacheDao.upsertGeoMinerals(foundMinerals)
+        if (foundRocks.isNotEmpty()) cacheDao.upsertGeoRocks(foundRocks)
+
+        if (foundMinerals.isNotEmpty() || foundRocks.isNotEmpty()) {
+            Result.success(foundMinerals to foundRocks)
+        } else {
+            val cachedM = cacheDao.searchGeoMinerals(query)
+            val cachedR = cacheDao.getAllGeoRocksOnce().filter {
+                it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
+            }
+            if (cachedM.isNotEmpty() || cachedR.isNotEmpty()) {
+                Result.success(cachedM to cachedR)
+            } else {
+                Result.failure(IllegalStateException("لم يُعثر على «$query» في Macrostrat أو ويكيبيديا حالياً"))
+            }
         }
     }
 
@@ -596,6 +808,109 @@ class GlobalKnowledgeRepository(
                     contentAr = ""
                 )
             }
+        }
+
+        fun cleanSpecimenTitle(rawTitle: String): String {
+            return rawTitle
+                .substringBefore("(")
+                .substringBefore("/")
+                .trim()
+        }
+
+        fun parseWikipediaPageImage(rawJson: String): String? {
+            val root = JSONObject(rawJson)
+            val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return null
+            val keys = pages.keys()
+            while (keys.hasNext()) {
+                val page = pages.optJSONObject(keys.next()) ?: continue
+                val source = page.optJSONObject("thumbnail")?.optString("source", "").orEmpty().trim()
+                if (source.startsWith("http")) return source
+            }
+            return null
+        }
+
+        fun parseWikipediaSearchTitles(rawJson: String): List<String> {
+            val root = JSONObject(rawJson)
+            val arr = root.optJSONObject("query")?.optJSONArray("search") ?: return emptyList()
+            return (0 until arr.length())
+                .mapNotNull { i -> arr.optJSONObject(i)?.optString("title", "")?.trim()?.takeIf { it.isNotBlank() } }
+        }
+
+        fun parseMacrostratMinerals(rawJson: String, filterQuery: String = ""): List<CachedGeoMineralEntity> {
+            val dataArr = extractMacrostratDataArray(rawJson) ?: return emptyList()
+            val out = mutableListOf<CachedGeoMineralEntity>()
+            val q = filterQuery.trim()
+            for (i in 0 until dataArr.length()) {
+                val item = dataArr.optJSONObject(i) ?: continue
+                val name = item.optString("mineral", "")
+                    .ifBlank { item.optString("name", "") }
+                    .trim()
+                if (name.isBlank()) continue
+                val type = item.optString("mineral_type", "").ifBlank { item.optString("type", "") }.trim()
+                val formula = item.optString("formula", "").trim()
+                val formulaTags = item.optString("formula_tags", "").trim()
+                val hardnessMin = item.optDouble("hardness_min", Double.NaN)
+                val hardnessMax = item.optDouble("hardness_max", Double.NaN)
+                val mohs = when {
+                    !hardnessMax.isNaN() && hardnessMax > 0 -> hardnessMax
+                    !hardnessMin.isNaN() && hardnessMin > 0 -> hardnessMin
+                    else -> 0.0
+                }
+                val crystal = item.optString("crystal_form", "").trim()
+
+                if (q.isNotBlank() &&
+                    !name.contains(q, ignoreCase = true) &&
+                    !type.contains(q, ignoreCase = true) &&
+                    !formula.contains(q, ignoreCase = true)
+                ) {
+                    continue
+                }
+                out.add(
+                    CachedGeoMineralEntity(
+                        nameEn = name,
+                        nameAr = name,
+                        formula = formula.ifBlank { formulaTags },
+                        crystalSystem = crystal,
+                        mohsHardness = mohs,
+                        category = type.ifBlank { "Macrostrat Mineral" },
+                        descriptionEn = listOfNotNull(
+                            type.takeIf { it.isNotBlank() }?.let { "Class: $it" },
+                            crystal.takeIf { it.isNotBlank() }?.let { "Crystal: $it" }
+                        ).joinToString(" · "),
+                        source = "Macrostrat"
+                    )
+                )
+                if (out.size >= 25) break
+            }
+            return out
+        }
+
+        private fun extractChemicalFormula(text: String): String {
+            val match = Regex("\\b(?:[A-Z][a-z]?[0-9]*(?:\\([A-Z][a-zA-Z0-9]+\\)[0-9]*)*){2,}\\b").find(text)
+            return match?.value?.takeIf { it.length in 3..24 }.orEmpty()
+        }
+
+        private fun inferMohsHardness(text: String): Double {
+            val m = Regex("(?:mohs|hardness)\\D{0,18}(\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE).find(text)
+            return m?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.coerceIn(1.0, 10.0) ?: 0.0
+        }
+
+        private fun inferCrystalSystem(lowerText: String): String = when {
+            lowerText.contains("cubic") || lowerText.contains("isometric") -> "Cubic"
+            lowerText.contains("hexagonal") -> "Hexagonal"
+            lowerText.contains("trigonal") -> "Trigonal"
+            lowerText.contains("tetragonal") -> "Tetragonal"
+            lowerText.contains("orthorhombic") -> "Orthorhombic"
+            lowerText.contains("monoclinic") -> "Monoclinic"
+            lowerText.contains("triclinic") -> "Triclinic"
+            else -> ""
+        }
+
+        private fun inferRockCategory(lowerText: String): String = when {
+            lowerText.contains("igneous") || lowerText.contains("volcanic") || lowerText.contains("plutonic") -> "Igneous"
+            lowerText.contains("sedimentary") -> "Sedimentary"
+            lowerText.contains("metamorphic") -> "Metamorphic"
+            else -> "Geological Formation"
         }
     }
 }

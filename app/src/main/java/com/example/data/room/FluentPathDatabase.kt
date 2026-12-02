@@ -32,9 +32,11 @@ import com.example.data.local.VocabularyEntity
         CachedWordEntity::class,
         CachedWikiEntity::class,
         CachedGeoRockEntity::class,
+        CachedGeoMineralEntity::class,
+        CachedGeoImageEntity::class,
         CachedGlobalBookEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class FluentPathDatabase : RoomDatabase() {
@@ -190,6 +192,43 @@ abstract class FluentPathDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cached_geo_rocks` ADD COLUMN `imageUrl` TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_geo_minerals` (
+                        `nameEn` TEXT NOT NULL,
+                        `nameAr` TEXT NOT NULL,
+                        `formula` TEXT NOT NULL,
+                        `crystalSystem` TEXT NOT NULL,
+                        `mohsHardness` REAL NOT NULL,
+                        `luster` TEXT NOT NULL,
+                        `streak` TEXT NOT NULL,
+                        `cleavage` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `descriptionEn` TEXT NOT NULL,
+                        `descriptionAr` TEXT NOT NULL,
+                        `imageUrl` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`nameEn`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_geo_images` (
+                        `title` TEXT NOT NULL,
+                        `imageUrl` TEXT NOT NULL,
+                        `cachedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`title`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): FluentPathDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -197,7 +236,7 @@ abstract class FluentPathDatabase : RoomDatabase() {
                     FluentPathDatabase::class.java,
                     "fluentpath_room_v1.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

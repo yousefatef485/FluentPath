@@ -22,7 +22,7 @@ interface GlobalCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWiki(entity: CachedWikiEntity)
 
-    // --- CachedGeoRockEntity (Macrostrat API v2) ---
+    // --- CachedGeoRockEntity (Macrostrat API v2 + Wikipedia) ---
     @Query("SELECT * FROM cached_geo_rocks ORDER BY cachedAtEpochMs DESC, name ASC")
     fun observeAllGeoRocks(): Flow<List<CachedGeoRockEntity>>
 
@@ -31,6 +31,32 @@ interface GlobalCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGeoRocks(items: List<CachedGeoRockEntity>)
+
+    // --- CachedGeoMineralEntity (Macrostrat Minerals + Wikipedia Geology) ---
+    @Query("SELECT * FROM cached_geo_minerals ORDER BY cachedAtEpochMs DESC, nameEn ASC")
+    fun observeAllGeoMinerals(): Flow<List<CachedGeoMineralEntity>>
+
+    @Query(
+        "SELECT * FROM cached_geo_minerals " +
+            "WHERE nameEn LIKE '%' || :query || '%' OR nameAr LIKE '%' || :query || '%' " +
+            "OR formula LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%' " +
+            "OR descriptionEn LIKE '%' || :query || '%' " +
+            "ORDER BY cachedAtEpochMs DESC, nameEn ASC"
+    )
+    suspend fun searchGeoMinerals(query: String): List<CachedGeoMineralEntity>
+
+    @Query("SELECT * FROM cached_geo_minerals ORDER BY cachedAtEpochMs DESC, nameEn ASC")
+    suspend fun getAllGeoMineralsOnce(): List<CachedGeoMineralEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGeoMinerals(items: List<CachedGeoMineralEntity>)
+
+    // --- CachedGeoImageEntity (Wikipedia PageImages API cache) ---
+    @Query("SELECT * FROM cached_geo_images WHERE title = :title COLLATE NOCASE LIMIT 1")
+    suspend fun getGeoImage(title: String): CachedGeoImageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGeoImage(entity: CachedGeoImageEntity)
 
     // --- CachedGlobalBookEntity (Gutendex + Open Library) ---
     @Query("SELECT * FROM cached_book_catalog ORDER BY isDownloaded DESC, cachedAtEpochMs DESC")

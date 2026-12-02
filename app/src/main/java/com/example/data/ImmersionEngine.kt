@@ -56,6 +56,7 @@ data class ImmersionSessionContent(
     val titleEn: String,
     val titleAr: String,
     val sentences: List<String>,
+    val sentenceTranslationsAr: List<String> = emptyList(),
     val arabicSummary: String,
     val targetWords: List<String>,
     val dialogueChallenge: ImmersionDialogueChallenge,
@@ -132,6 +133,12 @@ object ImmersionSessionGenerator {
                 "Sentence 3.",
                 "Sentence 4."
               ],
+              "sentenceTranslationsAr": [
+                "الترجمة العربية الدقيقة للجملة 1",
+                "الترجمة العربية الدقيقة للجملة 2",
+                "الترجمة العربية الدقيقة للجملة 3",
+                "الترجمة العربية الدقيقة للجملة 4"
+              ],
               "arabicSummary": "ملخص عربي واضح ومريح للفقرة في جملتين.",
               "targetWords": ["word1", "word2", "word3"],
               "dialogue": {
@@ -157,6 +164,11 @@ object ImmersionSessionGenerator {
             .mapNotNull { sentencesArr.optString(it).trim().takeIf { s -> s.isNotBlank() } }
         if (sentences.size < 2) return null
 
+        val transArr = obj.optJSONArray("sentenceTranslationsAr")
+        val sentenceTranslationsAr = if (transArr != null) {
+            (0 until transArr.length()).map { transArr.optString(it, "").trim() }
+        } else emptyList()
+
         val targetsArr = obj.optJSONArray("targetWords") ?: JSONArray()
         val parsedTargets = (0 until targetsArr.length())
             .mapNotNull { targetsArr.optString(it).trim().takeIf { w -> w.isNotBlank() } }
@@ -176,6 +188,7 @@ object ImmersionSessionGenerator {
             titleEn = obj.optString("titleEn", mood.labelEn),
             titleAr = obj.optString("titleAr", mood.labelAr),
             sentences = sentences,
+            sentenceTranslationsAr = sentenceTranslationsAr,
             arabicSummary = obj.optString("arabicSummary", mood.subtitleAr),
             targetWords = (parsedTargets + reviewTerms).distinctBy { it.lowercase(Locale.US) }.take(5),
             dialogueChallenge = ImmersionDialogueChallenge(
@@ -214,6 +227,12 @@ object ImmersionSessionGenerator {
                             "Clear, polite phrasing helps turn a brief daily errand into a comfortable conversation.",
                             "Before leaving, he confirms the schedule for his afternoon team call."
                         ),
+                        sentenceTranslationsAr = listOf(
+                            "عندما يدخل ليام إلى مقهى الحي، يرحّب به صانع القهوة بحرارة.",
+                            "بدلاً من الاستعجال، يأخذ لحظة لطلب قهوة طازجة مُحضّرة بالتقطير.",
+                            "تساعد الصياغة الواضحة والمهذّبة على تحويل أي مهمة يومية سريعة إلى حديث مريح.",
+                            "وقبل المغادرة، يتأكّد من جدول مكالمة فريقه في فترة الظهيرة."
+                        ),
                         arabicSummary = "مشهد صباحي هادئ يوضح كيف تجعل التعبيرات المهذبة والبسيطة أي حديث يومي أكثر سلاسة وطبيعية.",
                         targetWords = listOf("neighborhood", "polite", "confirm", "schedule"),
                         dialogueChallenge = ImmersionDialogueChallenge(
@@ -239,6 +258,12 @@ object ImmersionSessionGenerator {
                             "They compare notes briefly so nobody misses an important update or deadline.",
                             "Using calm expressions like 'let's double-check' keeps teamwork smooth and respectful.",
                             "After agreeing on the next steps, they share a quick summary by message."
+                        ),
+                        sentenceTranslationsAr = listOf(
+                            "خلال صباح يوم ثلاثاء حافل، تتواصل سارة مع زميلها في الفريق قبل اجتماع العميل.",
+                            "يقارنان الملاحظات باختصار حتى لا يفوت أحد أي تحديث مهم أو موعد نهائي.",
+                            "يساعد استخدام تعبيرات هادئة مثل «دعنا نراجع مرة أخرى» على بقاء العمل الجماعي سلساً ومحترماً.",
+                            "بعد الاتفاق على الخطوات التالية، يتشاركان ملخصاً سريعاً عبر رسالة."
                         ),
                         arabicSummary = "حوار عملي واقعي يركّز على التنسيق الهادئ وتبادل الملاحظات بوضوح قبل الاجتماعات.",
                         targetWords = listOf("coordinate", "deadline", "update", "summary"),
@@ -272,6 +297,12 @@ object ImmersionSessionGenerator {
                             "One rainy Friday, a marine historian discovered an old logbook tucked behind the travel shelves.",
                             "Its handwritten margins revealed how coastal communities shared weather warnings across generations."
                         ),
+                        sentenceTranslationsAr = listOf(
+                            "كل مساء بعد غروب الشمس، يضيء فانوس عنبري دافئ الدرجات الخشبية لمكتبة الميناء.",
+                            "يجتمع المسافرون والطلاب المحليون في الداخل لقراءة الدوريات ورسم الخرائط وتبادل القصص الهادئة.",
+                            "في أحد أيام الجمعة الممطرة، اكتشف مؤرخ بحري سجلّ رحلات قديماً مخبأً خلف أرفف السفر.",
+                            "وكشفت هوامشه المكتوبة بخط اليد كيف كانت المجتمعات الساحلية تتبادل تحذيرات الطقس عبر الأجيال."
+                        ),
                         arabicSummary = "قصة قصيرة هادئة عن مكتبة ساحلية قديمة تضم سجلات تاريخية وتجمع المسافرين لتبادل الحكايات.",
                         targetWords = listOf("lantern", "gather", "discover", "generations"),
                         dialogueChallenge = ImmersionDialogueChallenge(
@@ -297,6 +328,12 @@ object ImmersionSessionGenerator {
                             "As your ear follows the rhythm of a paragraph, grammar patterns become intuitive and effortless.",
                             "Pausing briefly to notice a useful phrase helps anchor both its tone and context.",
                             "Just four calm minutes a day can steadily transform how confidently you express ideas."
+                        ),
+                        sentenceTranslationsAr = listOf(
+                            "تنمو اللغة بشكل طبيعي عندما نسمع الكلمات داخل قصص حقيقية بدلاً من القوائم المعزولة.",
+                            "وبينما تتابع أذنك إيقاع الفقرة، تصبح الأنماط النحوية بديهية وسلسة دون جهد.",
+                            "يساعد التوقف للحظة لملاحظة عبارة مفيدة على ترسيخ نبرتها وسياقها معاً.",
+                            "أربع دقائق هادئة فقط يومياً كفيلة بتحويل ثقتك في التعبير عن أفكارك باطّراد."
                         ),
                         arabicSummary = "مقال قصير يشرح سر اكتساب الطلاقة عبر الاستماع المتأني والقراءة داخل السياق اليومي.",
                         targetWords = listOf("context", "rhythm", "intuitive", "steadily"),
@@ -330,6 +367,12 @@ object ImmersionSessionGenerator {
                             "Using a hand lens, she inspects fine quartz grains embedded beside subtle copper staining.",
                             "Documenting the outcrop accurately helps the team map how the basin evolved over millennia."
                         ),
+                        sentenceTranslationsAr = listOf(
+                            "عند الفجر، تفحص عالمة الجيولوجيا الميدانية طبقات الحجر الرملي المكشوفة على طول الجدار الشرقي للوادي.",
+                            "يسجّل كل نطاق معدني مميز تحوّلاً قديماً في تدفق المياه والرواسب والمناخ.",
+                            "وباستخدام عدسة يدوية، تدقّق في حبيبات الكوارتز الدقيقة المطمورة بجانب تصبغات النحاس الخفيفة.",
+                            "يساعد توثيق المكشف الصخري بدقة الفريق على رسم خريطة تطور الحوض عبر آلاف السنين."
+                        ),
                         arabicSummary = "فقرة استكشافية حقلية تشرح كيف يقرأ الجيولوجي طبقات الحجر الرملي ومعادن الكوارتز لتوثيق تاريخ الحوض الصخري.",
                         targetWords = listOf("strata", "sediment", "quartz", "outcrop"),
                         dialogueChallenge = ImmersionDialogueChallenge(
@@ -356,6 +399,12 @@ object ImmersionSessionGenerator {
                             "Today, careful sampling reveals thin crystalline veins glistening inside the dense igneous rock.",
                             "Every collected specimen adds a vital clue about pressure and heat below the crust."
                         ),
+                        sentenceTranslationsAr = listOf(
+                            "عالياً فوق الهضبة البركانية، تبرد أعمدة البازلت الداكنة لتُشكّل شقوقاً هندسية واضحة.",
+                            "في أعماق السطح، حملت السوائل الحرارية المائية يوماً ما معادن مذابة عبر شقوق ضيقة.",
+                            "اليوم، تكشف العينات الدقيقة عن عروق بلورية رفيعة تلمع داخل الصخر الناري الكثيف.",
+                            "تُضيف كل عيّنة يتم جمعها دليلاً حيوياً حول الضغط والحرارة أسفل القشرة الأرضية."
+                        ),
                         arabicSummary = "جولة علمية فوق الهضبة البركانية تستعرض أعمدة البازلت والعروق البلورية التي تشكلت بفعل السوائل الحرارية.",
                         targetWords = listOf("basalt", "igneous", "specimen", "fractures"),
                         dialogueChallenge = ImmersionDialogueChallenge(
@@ -381,15 +430,18 @@ object ImmersionSessionGenerator {
         val unseenInBase = reviewTerms.filter { term ->
             base.sentences.none { s -> s.contains(term, ignoreCase = true) }
         }
-        val finalSentences = if (unseenInBase.isNotEmpty()) {
-            val wovenSentence = when (unseenInBase.size) {
-                1 -> "Notice how naturally '${unseenInBase[0]}' fits right into today's ${level.code} context."
-                2 -> "As you listen again, pay gentle attention to '${unseenInBase[0]}' and '${unseenInBase[1]}' in this setting."
-                else -> "Today's context also reinforces familiar terms like ${unseenInBase.take(3).joinToString(", ") { "'$it'" }} effortlessly."
+        val (finalSentences, finalTranslations) = if (unseenInBase.isNotEmpty()) {
+            val (wovenSentence, wovenAr) = when (unseenInBase.size) {
+                1 -> "Notice how naturally '${unseenInBase[0]}' fits right into today's ${level.code} context." to
+                    "لاحظ كيف ينسجم مصطلح «${unseenInBase[0]}» بشكل طبيعي في سياق اليوم لمستوى ${level.code}."
+                2 -> "As you listen again, pay gentle attention to '${unseenInBase[0]}' and '${unseenInBase[1]}' in this setting." to
+                    "أثناء الاستماع مرة أخرى، انتبه بهدوء إلى «${unseenInBase[0]}» و«${unseenInBase[1]}» في هذا المشهد."
+                else -> "Today's context also reinforces familiar terms like ${unseenInBase.take(3).joinToString(", ") { "'$it'" }} effortlessly." to
+                    "يعزّز سياق اليوم أيضاً مصطلحات مألوفة مثل ${unseenInBase.take(3).joinToString("، ")} بكل سلاسة."
             }
-            base.sentences + wovenSentence
+            (base.sentences + wovenSentence) to (base.sentenceTranslationsAr + wovenAr)
         } else {
-            base.sentences
+            base.sentences to base.sentenceTranslationsAr
         }
 
         val combinedTargets = (reviewTerms + base.targetWords)
@@ -398,6 +450,7 @@ object ImmersionSessionGenerator {
 
         return base.copy(
             sentences = finalSentences,
+            sentenceTranslationsAr = finalTranslations,
             targetWords = combinedTargets,
             generatedByAi = false
         )

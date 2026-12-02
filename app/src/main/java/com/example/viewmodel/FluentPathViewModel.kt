@@ -73,6 +73,7 @@ import com.example.data.local.IdiomEntity
 import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
 import com.example.data.local.VocabularyEntity
 import com.example.data.room.BookEntity
+import com.example.data.room.CachedGeoMineralEntity
 import com.example.data.room.CachedGeoRockEntity
 import com.example.data.room.CachedGlobalBookEntity
 import com.example.data.room.CachedWikiEntity
@@ -224,6 +225,9 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     val updateDownloadState: StateFlow<UpdateDownloadState> = githubUpdater.downloadState
 
     val cachedGeoRocks: StateFlow<List<CachedGeoRockEntity>> = globalKnowledgeRepo.observeCachedGeoRocks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val cachedGeoMinerals: StateFlow<List<CachedGeoMineralEntity>> = globalKnowledgeRepo.observeCachedGeoMinerals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val roomBooks: StateFlow<List<BookEntity>> = globalKnowledgeRepo.observeRoomBooks()
@@ -1053,6 +1057,22 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
             showToast("⚠️ تعذر مزامنة Macrostrat: ${err.localizedMessage}")
         }
         return res
+    }
+
+    suspend fun resolveGeoImageUrl(title: String): String? =
+        globalKnowledgeRepo.resolveWikipediaImageUrl(title)
+
+    suspend fun searchGlobalGeology(query: String): Result<Int> {
+        val res = globalKnowledgeRepo.searchAndCacheGlobalGeology(query, translationEngine)
+        return res.map { (minerals, rocks) ->
+            val total = minerals.size + rocks.size
+            if (total > 0) {
+                showToast("🌍 تم جلب $total عينة من Macrostrat وويكيبيديا وحفظها أوفلاين")
+            }
+            total
+        }.onFailure { err ->
+            showToast("⚠️ ${err.localizedMessage ?: "تعذر البحث في القواعد الجيولوجية العالمية"}")
+        }
     }
 
     fun openFahhemni(topic: String, contextSnippet: String = "", isGeoscience: Boolean = false) {
