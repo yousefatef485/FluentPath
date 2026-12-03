@@ -37,3 +37,6 @@ FluentPath is a single-module Android app (Kotlin + Jetpack Compose, Firebase, R
 - The 8 dynamic launcher icons are `activity-alias` entries in `AndroidManifest.xml`, switched by `com.englishmastery.fluentpath.LiveIconManager`. Keep aliases and `ALL_ALIAS_SUFFIXES` in sync.
 - `LiveIconManager` intentionally uses package `com.englishmastery.fluentpath` (matching applicationId) while app code uses `com.example`; do not "fix" this split.
 - UI is Arabic-first with RTL support (`values-ar`, `supportsRtl`). Keep Arabic and English strings in sync.
+
+## Git Workflow Rules
+- After completing any code modifications or feature requests, always run `git status`, stage all changes, commit with a clear descriptive message, and push directly to `origin main`.
