@@ -181,7 +181,7 @@ jobs:
           fail_on_unmatched_files: true
 
       - name: Send Signed APK to Telegram (@Fluentpath_App_bot)
-        if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+        if: ${{ env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -194,7 +194,10 @@ jobs:
             -F "caption=${CAPTION}"
 
       - name: Send Email Notification (if Gmail secrets are configured)
-        if: ${{ secrets.GMAIL_ADDRESS != '' && secrets.GMAIL_APP_PASSWORD != '' }}
+        if: ${{ env.GMAIL_ADDRESS != '' && env.GMAIL_APP_PASSWORD != '' }}
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
