@@ -11,8 +11,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.data.AppSettings
@@ -121,7 +123,10 @@ fun FluentPathTheme(
         AppShapeThemeEngine.shapesFor(settings.shapeTheme)
     }
 
+    // Force RTL when the app locale is Arabic instead of relying on the platform default.
+    val layoutDirection = if (isArabicUi) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirection,
         LocalFluentTypographyConfig provides typoConfig,
         LocalShapeTheme provides settings.shapeTheme,
         LocalFluentThemeStyle provides activeFluentStyle
