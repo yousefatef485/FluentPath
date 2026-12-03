@@ -13,6 +13,7 @@
     <string name="nav_ai_studio">AI Coach</string>
     <string name="nav_bookmarks">Library</string>
     <string name="nav_profile">Profile</string>
+    <string name="code_assistant">Code Assistant</string>
 
     <!-- Auth & Common -->
     <string name="sign_in_with_google">Continue with Google</string>

@@ -299,3 +299,16 @@ fun resolveColorScheme(option: AppThemeOption, darkModeActive: Boolean): Pair<Co
         AppThemeOption.CYBER_NEON -> CyberNeonScheme to true
     }
 }
+
+// Simplified UI palette used by the Home / Minerals / AI Tutor screens.
+// These are additive tokens; the active app theme still comes from AppSettings.
+val PrimaryBlue = Color(0xFF0F766E)
+val BackgroundLight = Color(0xFFF8FAFC)
+val SurfaceLight = Color(0xFFFFFFFF)
+val TextDark = Color(0xFF0F172A)
+val PrimaryBlueDark = Color(0xFF2DD4BF)
+val BackgroundDark = Color(0xFF0F172A)
+val SurfaceDark = Color(0xFF1E293B)
+val TextLight = Color(0xFFF8FAFC)
+val MutedGray = Color(0xFF64748B)
+val BorderGray = Color(0xFFE2E8F0)

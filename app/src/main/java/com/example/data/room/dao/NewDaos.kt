@@ -19,6 +19,9 @@ interface WordDao {
     @Query("SELECT COUNT(*) FROM words")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM words WHERE LOWER(english) = LOWER(:english)")
+    suspend fun countByEnglish(english: String): Int
+
     @Query("SELECT * FROM words WHERE cefrLevel = :level ORDER BY english ASC")
     fun byLevel(level: String): Flow<List<WordEntity>>
 

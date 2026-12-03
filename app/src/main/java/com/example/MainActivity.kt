@@ -21,11 +21,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
@@ -81,7 +83,9 @@ import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
 import com.example.ui.screens.AiStudioScreen
+import com.example.ui.screens.AiTutorScreen
 import com.example.ui.screens.BookReaderScreen
+import com.example.ui.screens.CodeAssistantScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.screens.CameraTranslatorScreen
 import com.example.ui.screens.CloudAdminScreen
@@ -89,8 +93,10 @@ import com.example.ui.screens.CustomAiFeatureRunnerScreen
 import com.example.ui.screens.DailyImmersionScreen
 import com.example.ui.screens.DocumentTranslatorScreen
 import com.example.ui.screens.GeoPathScreen
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.LibraryToolsScreen
+import com.example.ui.screens.MineralsScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.OpenBookTarget
 import com.example.ui.screens.PracticeScreen
@@ -175,16 +181,20 @@ private enum class AppTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
+    HOME("home", R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
     LEARN("learn", R.string.nav_learn, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
     PRACTICE("practice", R.string.nav_practice, Icons.Rounded.Explore, Icons.Outlined.Explore),
     AI_STUDIO("ai_studio", R.string.nav_ai_studio, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
     LIBRARY("library", R.string.nav_bookmarks, Icons.Rounded.LocalLibrary, Icons.Outlined.LocalLibrary),
-    PROFILE("profile", R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.Person)
+    PROFILE("profile", R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.Person),
+    CODE_ASSISTANT("code_assistant", R.string.code_assistant, Icons.Rounded.Code, Icons.Outlined.Code)
 }
 
 private sealed interface ActiveOverlay {
     data object None : ActiveOverlay
     data object Settings : ActiveOverlay
+    data object AiTutor : ActiveOverlay
+    data object Minerals : ActiveOverlay
     data object GeoPath : ActiveOverlay
     data object FeatureStudio : ActiveOverlay
     data object ThemeStudio : ActiveOverlay
@@ -299,7 +309,7 @@ private fun FluentPathAppRoot(
         return
     }
 
-    var currentTab by rememberSaveable { mutableStateOf(AppTab.LEARN) }
+    var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var activeOverlay by remember { mutableStateOf<ActiveOverlay>(ActiveOverlay.None) }
     var handledDeepLink by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -557,6 +567,14 @@ private fun FluentPathAppRoot(
                                 onBack = { activeOverlay = ActiveOverlay.None }
                             )
 
+                            ActiveOverlay.AiTutor -> AiTutorScreen(
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            ActiveOverlay.Minerals -> MineralsScreen(
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
                             ActiveOverlay.SpecialtyPacks -> SpecialtyPacksScreen(
                                 syncManager = viewModel.curriculumSyncManager,
                                 onBack = { activeOverlay = ActiveOverlay.None },
@@ -662,6 +680,13 @@ private fun FluentPathAppRoot(
                             )
 
                             ActiveOverlay.None -> when (currentTab) {
+                                AppTab.HOME -> HomeScreen(
+                                    onOpenAiTutor = { activeOverlay = ActiveOverlay.AiTutor },
+                                    onOpenDictionary = { currentTab = AppTab.LIBRARY },
+                                    onOpenGeology = { activeOverlay = ActiveOverlay.Minerals },
+                                    onOpenTranslator = { activeOverlay = ActiveOverlay.CameraTranslator }
+                                )
+
                                 AppTab.LEARN -> LearnScreen(
                                     progress = uiState.progress,
                                     settings = settings,
@@ -812,6 +837,10 @@ private fun FluentPathAppRoot(
                                     onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
                                     onAwardDrillXp = { xp -> viewModel.awardPracticeXp(xp, 2) },
                                     onSignOut = ::performSignOut
+                                )
+
+                                AppTab.CODE_ASSISTANT -> CodeAssistantScreen(
+                                    onBack = { currentTab = AppTab.HOME }
                                 )
                             }
                         }
