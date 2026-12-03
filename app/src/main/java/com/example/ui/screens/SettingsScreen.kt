@@ -40,13 +40,11 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -76,7 +74,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
-import com.example.BuildConfig
 import com.example.R
 import com.example.audio.VoiceOption
 import com.example.data.AppLanguageOption
@@ -87,7 +84,6 @@ import com.example.data.CefrLevel
 import com.example.data.EnglishFontOption
 import com.example.data.FontSizePreset
 import com.example.data.InstinctMode
-import com.example.data.LauncherIconOption
 import com.example.data.LineSpacingPreset
 import com.example.data.OfflineDbStats
 import com.example.data.SpeechAccent
@@ -96,8 +92,12 @@ import com.example.data.UserProgress
 import com.example.data.VoicePersona
 import com.example.notifications.StudyReminderScheduler
 import com.example.ui.components.themeNameRes
-import com.example.ui.theme.FluentFontChoice
-import com.example.ui.theme.FluentThemeStyle
+import com.example.ui.theme.AppIconPickerSheet
+import com.example.ui.theme.AppShapeTheme
+import com.example.ui.theme.AppShapeThemeSelector
+import com.example.ui.theme.FluentLauncherIcon
+import com.example.ui.theme.LauncherIconPreviewBox
+import com.example.ui.theme.LiveThemeIcon
 import com.example.ui.theme.LocalFluentTypographyConfig
 import com.example.ui.theme.arabicFontFamilyFor
 import com.example.ui.theme.englishFontFamilyFor
@@ -123,17 +123,19 @@ fun SettingsScreen(
     onSelectAccent: (SpeechAccent) -> Unit,
     onPreviewVoice: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
-    onOpenThemeStudio: () -> Unit = {},
-    onSelectLauncherIcon: (LauncherIconOption) -> Unit = {},
-    onCheckUpdates: () -> Unit = {},
-    isCheckingUpdates: Boolean = false,
-    updateStatusMessage: String? = null,
-    onOpenCloudAdmin: () -> Unit = {},
     onSyncNow: () -> Unit,
+    onSyncCloudCurriculum: () -> Unit = {},
+    onDownloadOfflineTranslationPack: () -> Unit = {},
     onExportProgressJson: () -> String,
     onSendTelegramBackupNow: ((String) -> Unit) -> Unit,
     onResetProgress: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    isGuestMode: Boolean = false,
+    geoExpandedCount: Int = 0,
+    vaultBusy: Boolean = false,
+    onBackupVaultNow: () -> Unit = {},
+    onRestoreVaultNow: () -> Unit = {},
+    onExpandDatabaseNow: () -> Unit = {}
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -143,7 +145,7 @@ fun SettingsScreen(
     var instinctTestStatus by remember { mutableStateOf("") }
     var telegramTestStatus by remember { mutableStateOf("") }
     var resetStep by remember { mutableIntStateOf(0) } // 0=hidden, 1=step1, 2=step2
-    var adminTapCount by remember { mutableIntStateOf(0) }
+    var showIconPickerSheet by remember { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -240,67 +242,61 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Theme Studio (24 Visual Themes + 9 Classic Color Themes) & Typography
-        SettingsSectionCard(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
-            val active24 = FluentThemeStyle.fromKey(settings.fluentThemeStyleId)
-            Button(
-                onClick = onOpenThemeStudio,
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_theme_studio_btn")
-            ) {
-                Text(
-                    if (active24 != null) {
-                        "✨ استوديو الـ 24 ثيماً والخطوط (${active24.titleAr})"
-                    } else {
-                        "✨ استوديو الـ 24 ثيماً والأيقونات (${settings.shapeTheme.labelAr})"
-                    }
-                )
-            }
-
-            Text(
-                if (isAr) "أيقونة التطبيق الحية (${settings.launcherIcon.labelAr})" else "Live App Icon (${settings.launcherIcon.labelEn})",
-                style = MaterialTheme.typography.labelLarge
-            )
+        // 1B. Dynamic App Icon (12 Icons) & Multi-Shape 3D Theme Engine
+        SettingsSectionCard(title = "✨ أيقونة التطبيق (12 أيقونة) وهندسة الأشكال الحية") {
+            val activeIcon = FluentLauncherIcon.fromId(settings.launcherIconId)
+            val activeShape = AppShapeTheme.fromId(settings.shapeTheme)
             Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .testTag("settings_live_icons_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LauncherIconOption.entries.forEach { iconOpt ->
-                    val selected = settings.launcherIcon == iconOpt
-                    val dotColor = when (iconOpt) {
-                        LauncherIconOption.DEFAULT -> Color(0xFFF59E0B)
-                        LauncherIconOption.SKY -> Color(0xFF0284C7)
-                        LauncherIconOption.EMERALD -> Color(0xFF0F3D2E)
-                        LauncherIconOption.CYAN -> Color(0xFF06B6D4)
-                        LauncherIconOption.PURPLE -> Color(0xFFA855F7)
-                        LauncherIconOption.COPPER -> Color(0xFFD97736)
-                        LauncherIconOption.SAND -> Color(0xFFC2A37D)
-                        LauncherIconOption.MINIMAL -> Color(0xFF18181B)
-                    }
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectLauncherIcon(iconOpt) },
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor)
-                            )
-                        },
-                        label = { Text(if (isAr) iconOpt.labelAr else iconOpt.labelEn) },
-                        modifier = Modifier.testTag("settings_live_icon_${iconOpt.id}")
+                LauncherIconPreviewBox(
+                    icon = activeIcon,
+                    modifier = Modifier.size(62.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${activeIcon.id}. ${activeIcon.titleAr}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "اضغط لاختيار أيقونة الشاشة الرئيسية من بين 12 أيقونة تكيفية (تشمل الأيقونة الكلاسيكية الأصلية)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                LiveThemeIcon(
+                    icon = Icons.Rounded.AutoAwesome,
+                    contentDescription = "معاينة الأيقونة الحية",
+                    shapeTheme = activeShape,
+                    onClick = { showIconPickerSheet = true }
+                )
             }
+            FilledTonalButton(
+                onClick = { showIconPickerSheet = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_open_icon_picker_btn")
+            ) {
+                Text("🎨 فتح معرض الـ 12 أيقونة وتغيير أيقونة التطبيق")
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            AppShapeThemeSelector(
+                activeShape = activeShape,
+                onSelectShape = { nextShape ->
+                    onUpdateSettings { it.copy(shapeTheme = nextShape.id) }
+                }
+            )
+        }
 
+        // 2. Theme Studio (9 Themes — Sky Blue Primary Default First!) & Typography (12 Fonts)
+        SettingsSectionCard(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
             Text(stringResource(R.string.settings_theme_mode), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(
                         selected = settings.themeMode == mode,
-                        onClick = { onUpdateSettings { it.copy(themeMode = mode, fluentThemeStyleId = "") } },
+                        onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
                         label = { Text(if (isAr) mode.labelAr else mode.labelEn) }
                     )
                 }
@@ -311,14 +307,14 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppThemeOption.entries.forEach { theme ->
                     val swatch = themePreviewSwatch(theme)
-                    val selected = settings.fluentThemeStyleId.isBlank() && settings.appTheme == theme
+                    val selected = settings.appTheme == theme
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onUpdateSettings { it.copy(appTheme = theme, fluentThemeStyleId = "") } }
+                            .clickable { onUpdateSettings { it.copy(appTheme = theme) } }
                             .testTag("settings_theme_${theme.id}")
                     ) {
                         Row(
@@ -352,33 +348,14 @@ fun SettingsScreen(
                 }
             }
 
-            // Arabic & English Font Selectors + Combined Presets
+            // Arabic & English Font Selectors
             Spacer(modifier = Modifier.height(6.dp))
-            Text("حزم الخطوط المزدوجة السريعة (Offline)", style = MaterialTheme.typography.labelLarge)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FluentFontChoice.entries.forEach { choice ->
-                    FilterChip(
-                        selected = settings.fluentFontChoiceId == choice.name,
-                        onClick = {
-                            onUpdateSettings {
-                                it.copy(
-                                    fluentFontChoiceId = choice.name,
-                                    arabicFont = choice.arabicOption,
-                                    englishFont = choice.englishOption
-                                )
-                            }
-                        },
-                        label = { Text(if (isAr) choice.titleAr else choice.titleEn, fontFamily = choice.family) }
-                    )
-                }
-            }
-
             Text(stringResource(R.string.settings_arabic_font), style = MaterialTheme.typography.labelLarge)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ArabicFontOption.entries.forEach { font ->
                     FilterChip(
                         selected = settings.arabicFont == font,
-                        onClick = { onUpdateSettings { it.copy(arabicFont = font, fluentFontChoiceId = "") } },
+                        onClick = { onUpdateSettings { it.copy(arabicFont = font) } },
                         label = { Text(font.displayName, fontFamily = arabicFontFamilyFor(font)) }
                     )
                 }
@@ -389,7 +366,7 @@ fun SettingsScreen(
                 EnglishFontOption.entries.forEach { font ->
                     FilterChip(
                         selected = settings.englishFont == font,
-                        onClick = { onUpdateSettings { it.copy(englishFont = font, fluentFontChoiceId = "") } },
+                        onClick = { onUpdateSettings { it.copy(englishFont = font) } },
                         label = { Text(font.displayName, fontFamily = englishFontFamilyFor(font)) }
                     )
                 }
@@ -573,16 +550,6 @@ fun SettingsScreen(
                 checked = settings.sfxEnabled,
                 onCheckedChange = { c -> onUpdateSettings { it.copy(sfxEnabled = c) } }
             )
-            SettingsSwitchRow(
-                label = "الوضع الصامت (بديل الكتابة بدل الميكروفون)",
-                checked = settings.silentMode,
-                onCheckedChange = { c -> onUpdateSettings { it.copy(silentMode = c) } }
-            )
-            SettingsSwitchRow(
-                label = "الاستماع المستمر التلقائي في المحادثة الصوتية",
-                checked = settings.continuousListeningMode,
-                onCheckedChange = { c -> onUpdateSettings { it.copy(continuousListeningMode = c) } }
-            )
         }
 
         // 5. Instinct Integration
@@ -740,13 +707,14 @@ fun SettingsScreen(
             }
         }
 
-        // 7. Offline Database & Storage
+        // 7. Offline Database & Local Storage
         SettingsSectionCard(title = "💾 ${stringResource(R.string.settings_section_storage)}") {
             Text(
-                text = "English: ${offlineStats.wordCount} words · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)",
+                text = "English: ${offlineStats.wordCount} words · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nAuto-Expanded Online Items Saved in Room: $geoExpandedCount\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
@@ -785,10 +753,118 @@ fun SettingsScreen(
             }
         }
 
+        // 7A. Permanent Phone Vault (Documents/FluentPath_Vault) & Auto-Expanding Database
+        SettingsSectionCard(title = "🔐 خزينة الهاتف الدائمة والتوسيع التلقائي") {
+            Text(
+                text = "تُحفظ بياناتك تلقائياً في مجلد الهاتف المشترك Documents/FluentPath_Vault/ لتبقى محفوظة وتُسترجع تلقائياً حتى بعد حذف التطبيق وإعادة تثبيته.\nالمعادن والصخور الموسّعة تلقائياً في Room: $geoExpandedCount",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = onBackupVaultNow,
+                    enabled = !vaultBusy,
+                    modifier = Modifier.weight(1f).testTag("settings_vault_backup_btn")
+                ) {
+                    Text(if (vaultBusy) "جاري الحفظ..." else "💾 حفظ بالخزينة", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onRestoreVaultNow,
+                    enabled = !vaultBusy,
+                    modifier = Modifier.weight(1f).testTag("settings_vault_restore_btn")
+                ) {
+                    Text("♻️ استرجاع الآن", maxLines = 1)
+                }
+            }
+            Button(
+                onClick = onExpandDatabaseNow,
+                enabled = !vaultBusy,
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_auto_expand_db_btn")
+            ) {
+                Text("🌐 توسيع قاعدة البيانات الآن (Wikipedia · Macrostrat · Gutendex)")
+            }
+        }
+
+        // 7B. Hybrid Translation Engine & Inclusive Accessibility
+        SettingsSectionCard(title = "🌐 محرك الترجمة وسهولة الوصول للجميع") {
+            Text(
+                text = "اختر محرك الترجمة المفضل (يعمل ML Kit بدون إنترنت بالكامل بعد تحميل الحزمة):",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                com.example.translation.TranslationEngineType.entries.forEach { eng ->
+                    FilterChip(
+                        selected = settings.translationEngine == eng.id,
+                        onClick = { onUpdateSettings { it.copy(translationEngine = eng.id) } },
+                        label = { Text(eng.labelAr) }
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onDownloadOfflineTranslationPack,
+                modifier = Modifier.fillMaxWidth().testTag("settings_download_mlkit_btn")
+            ) {
+                Text("⬇️ تحميل حزمة الترجمة الأوفلاين (EN ↔ AR)")
+            }
+            var deeplKey by remember(settings.deeplApiKey) { mutableStateOf(settings.deeplApiKey) }
+            var gcloudKey by remember(settings.googleTranslateApiKey) { mutableStateOf(settings.googleTranslateApiKey) }
+            OutlinedTextField(
+                value = deeplKey,
+                onValueChange = {
+                    deeplKey = it
+                    onUpdateSettings { s -> s.copy(deeplApiKey = it.trim()) }
+                },
+                label = { Text("مفتاح DeepL API (اختياري)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = gcloudKey,
+                onValueChange = {
+                    gcloudKey = it
+                    onUpdateSettings { s -> s.copy(googleTranslateApiKey = it.trim()) }
+                },
+                label = { Text("مفتاح Google Cloud Translation API (اختياري)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SettingsSwitchRow(
+                label = "الوضع الصامت (بدون ميكروفون — كتابة واستماع فقط)",
+                checked = settings.silentNoMicMode,
+                onCheckedChange = { c -> onUpdateSettings { it.copy(silentNoMicMode = c) } }
+            )
+            SettingsSwitchRow(
+                label = "وضع الاستماع المستمر (للتركيز الصوتي أثناء التنقل)",
+                checked = settings.continuousListeningMode,
+                onCheckedChange = { c -> onUpdateSettings { it.copy(continuousListeningMode = c) } }
+            )
+            FilledTonalButton(
+                onClick = {
+                    onUpdateSettings {
+                        it.copy(
+                            englishFont = EnglishFontOption.ATKINSON,
+                            fontSizePreset = FontSizePreset.LARGE
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("settings_atkinson_preset_btn")
+            ) {
+                Text("👁️ تفعيل وضع القراءة المريحة (خط Atkinson Hyperlegible + خط كبير)")
+            }
+        }
+
         // 8. Account & Cloud Sync
         SettingsSectionCard(title = "☁️ ${stringResource(R.string.settings_section_account)}") {
             Text(
-                text = "${progress.displayName} (${userEmail ?: "Google Account"})",
+                text = if (isGuestMode && userEmail == null) {
+                    "وضع الضيف (Guest Mode) — جميع بياناتك محفوظة محلياً بأمان"
+                } else {
+                    "${progress.displayName} (${userEmail ?: "Google Account"})"
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -805,6 +881,14 @@ fun SettingsScreen(
                     WorkScheduler.schedulePlaylistSync(context, c)
                 }
             )
+            FilledTonalButton(
+                onClick = onSyncCloudCurriculum,
+                modifier = Modifier.fillMaxWidth().testTag("settings_sync_cloud_curriculum_btn")
+            ) {
+                Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("☁️ تحديث المناهج والكتب السحابية إلى الجهاز")
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = onSyncNow, modifier = Modifier.weight(1f).testTag("settings_sync_now_btn")) {
                     Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -818,73 +902,22 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.sign_out))
-                }
-            }
-            FilledTonalButton(
-                onClick = onCheckUpdates,
-                enabled = !isCheckingUpdates,
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_check_updates_btn")
-            ) {
-                if (isCheckingUpdates) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("جاري التحقق من التحديثات…")
-                } else {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("التحقق من التحديثات (Check for Updates)")
-                }
-            }
-            if (!updateStatusMessage.isNullOrBlank()) {
-                Text(
-                    text = updateStatusMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("settings_update_status_text")
-                )
-            }
-        }
-
-        // 9. App Version & Hidden Cloud Admin (5 Taps)
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    adminTapCount++
-                    if (adminTapCount >= 5) {
-                        adminTapCount = 0
-                        onOpenCloudAdmin()
-                    }
-                }
-                .testTag("settings_version_admin_card")
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "FluentPath v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (adminTapCount in 1..4) "متبقي ${5 - adminTapCount} نقرات لفتح لوحة النشر السحابي"
-                        else "GitHub Releases Auto-Update • Kotlin + Compose",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = onCheckUpdates, enabled = !isCheckingUpdates) {
-                    Text("تحديث")
+                    Text(if (isGuestMode && userEmail == null) "تسجيل دخول Google" else stringResource(R.string.sign_out))
                 }
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    // 12-Icon Dynamic Launcher Picker Sheet
+    if (showIconPickerSheet) {
+        AppIconPickerSheet(
+            selectedIconId = settings.launcherIconId,
+            onIconSelected = { picked ->
+                onUpdateSettings { it.copy(launcherIconId = picked.id) }
+            },
+            onDismiss = { showIconPickerSheet = false }
+        )
     }
 
     // 2-Step Arabic Confirmation Dialog for Reset Learning Progress

@@ -161,46 +161,9 @@ class StudyReportWorker(
     }
 }
 
-class DueSrsReminderWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
-
-    override suspend fun doWork(): Result {
-        return try {
-            val db = com.example.data.room.FluentPathDatabase.getInstance(applicationContext)
-            val due = db.srsDao().getDueReviews(nowMs = System.currentTimeMillis(), limit = 200)
-            if (due.isNotEmpty()) {
-                val preview = due.take(3).joinToString(" · ") { it.word }
-                StudyReminderScheduler.showNotification(
-                    context = applicationContext,
-                    notificationId = 4109,
-                    title = "FluentPath · حان وقت مراجعة ${due.size} كلمة (SM-2)",
-                    body = "كلمات مستحقة اليوم: $preview — دقيقتان تحافظ على استمرار ذاكرتك!"
-                )
-            }
-            Result.success()
-        } catch (e: Exception) {
-            Log.w(WORKER_TAG, "DueSrsReminderWorker failed: ${e.message}")
-            Result.success()
-        }
-    }
-}
-
 object WorkScheduler {
     private const val PLAYLIST_WORK_NAME = "fluentpath_youtube_playlist_sync"
     private const val STUDY_REPORT_WORK_NAME = "fluentpath_telegram_study_report"
-    private const val DUE_SRS_REMINDER_WORK_NAME = "fluentpath_due_srs_daily_reminder"
-
-    fun scheduleDueSrsReminder(context: Context) {
-        val request = PeriodicWorkRequestBuilder<DueSrsReminderWorker>(24, TimeUnit.HOURS)
-            .build()
-        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-            DUE_SRS_REMINDER_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            request
-        )
-    }
 
     fun schedulePlaylistSync(context: Context, wifiOnly: Boolean) {
         val constraints = Constraints.Builder()
@@ -234,4 +197,31 @@ object WorkScheduler {
             request
         )
     }
+
+    private const val AUTO_EXPANDER_WORK_NAME = "fluentpath_database_auto_expander"
+
+    fun scheduleDatabaseAutoExpander(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<DatabaseAutoExpanderWorker>(24, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+            AUTO_EXPANDER_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    fun triggerDatabaseExpandNow(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val oneTime = androidx.work.OneTimeWorkRequestBuilder<DatabaseAutoExpanderWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueue(oneTime)
+    }
 }
+

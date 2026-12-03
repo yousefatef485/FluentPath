@@ -1,43 +1,56 @@
-# AGENTS.md
+# AGENTS.md — FluentPath & GeoPath Android Repository Guide
 
-FluentPath is a single-module Android app (Kotlin + Jetpack Compose, Firebase, Room) for Arabic-speaking English learners. `namespace = com.example`, `applicationId = com.englishmastery.fluentpath`.
+This file provides immediate architectural orientation for AI coding agents (such as OpenCode, Claude Code, Gemini CLI, or Cursor) and human engineers working on **FluentPath**.
 
-## Critical workflow
+## 1. Identity & Build Configuration
+- **App Name:** `FluentPath` (`rootProject.name = "FluentPath"`)
+- **Application ID:** `com.englishmastery.fluentpath`
+- **Android Namespace / Kotlin Root Package:** `com.example` (DO NOT rename `com/example/` directories or `namespace` in `app/build.gradle.kts`)
+- **Min / Target / Compile SDK:** `24` / `36` / `36.1`
+- **Build Toolchain:** AGP `9.1.1`, Kotlin `2.4.21`, Jetpack Compose BOM `2024.09.00`, KSP `2.3.14`, Room `2.7.0`, Gradle Wrapper `9.3.1`, JDK 17 (source/target Java 11).
+- **Signing & Keystores:** Never modify `signingConfigs` in `app/build.gradle.kts` or delete `debug.keystore.base64`. Never commit `debug.keystore`, `*.jks`, `.env`, or `local.properties`.
 
-- **Pushing to `main` publishes a release.** `.github/workflows/auto-deliver-apk.yml` builds, signs, creates tag `v1.0.<run_number>`, uploads the APK/AAB to GitHub Releases, sends it to Telegram, and updates Firestore `app_config/latest_release`. The Git Workflow Rules below require direct pushes after code changes, so expect every push to publish a release.
-- On build failure CI runs `.github/scripts/ai_auto_fix.py` (Gemini `gemini-2.5-flash`), applies file edits, and pushes a `chore(ci)` commit with `[skip ci]`.
-- CI installs JDK 21 and creates the Gradle 9.3.1 wrapper if `gradlew` is missing. There is no `gradlew`, JDK, or Android SDK in this Termux environment, so local builds/tests cannot be verified here.
+## 2. Core Architecture (MVVM + Reactive Room + Firebase)
+- **Single Activity Entry:** `app/src/main/java/com/example/MainActivity.kt` (`enableEdgeToEdge()`, `AppCompatActivity`, bottom `NavigationBar` / wide-screen `NavigationRail`, `ActiveOverlay` sealed interface for full-screen tools).
+- **Central State Holder:** `app/src/main/java/com/example/viewmodel/FluentPathViewModel.kt` exposing `StateFlow<FluentPathUiState>` and `StateFlow<AppSettings>`.
+- **Theme, Shapes & Dynamic Icons (`ui/theme/`):**
+  - `Theme.kt`: `FluentPathTheme` provides `LocalLayoutDirection` (RTL for Arabic / LTR for English), `LocalFluentTypographyConfig`, and `LocalAppShapeTheme`.
+  - `Color.kt` & `Type.kt`: 9 Material 3 color themes (Sky Blue default) + 12 bundled local `.ttf` Arabic/English font families.
+  - `AppShapeThemeEngine.kt`: 6 live shape themes, `Modifier.deepLayeredShadow`, `LiveThemeBackground`, `LiveThemeIcon`.
+  - `AppIconPickerSheet.kt`: 12 dynamic adaptive launcher icons switched via `PackageManager` (`<activity-alias>` in `AndroidManifest.xml`; `.MainActivityClassic` is `enabled="true"` by default).
 
-## Build and test
+## 3. Data & Persistence Layers (`data/` & `workers/`)
+- **Room Curriculum DB (`data/room/FluentPathRoomDatabase.kt`, v2 with `MIGRATION_1_2`):**
+  - `CurriculumEntities.kt`, `CurriculumDao.kt`, `CurriculumRoomRepository.kt`: vocabulary, grammar lessons, roleplay scenarios, expressions, SM-2 SRS cards, interactive books/chapters, saved AI creations, and online-expanded Geoscience items (`geo_expanded_items`).
+- **Room Shadowing DB (`data/room/ShadowingDatabase.kt`, v1):**
+  - `ShadowingTrackEntity`, `ShadowingDao`, `ShadowingRepository`, `ShadowingSeedProvider` (60 rich Arabic-translated tracks across `Mystery`, `Daily`, `Geology`, plus `Academic`), and `ShadowingDatabaseExpander` (fetches live excerpts from Wikipedia REST API & Gutendex API, translates to Arabic, persists in Room + Permanent Vault).
+- **Permanent Phone Vault (`data/PermanentVaultStorage.kt`):**
+  - Zero-permission Scoped Storage (`MediaStore.Files` → `Documents/FluentPath_Vault/`): writes `fluentpath_permanent_vault.json`, `fluentpath_room_backup.db`, and `fluentpath_shadowing_backup.db`. Auto-restores on fresh install after uninstall.
+- **Settings (`data/AppSettingsStore.kt`):** Jetpack DataStore Preferences (theme, shape, launcher icon ID, language, fonts, audio speed, bookmarks, study notes, activity heatmap).
+- **Cloud & AI (`data/AiTutorRepository.kt`, `data/CameraTranslationManager.kt`, `translation/TranslationEngineManager.kt`, `firebase/`):**
+  - Uses **Firebase AI Logic** (`Firebase.ai`, `gemini-3.8-flash`) with App Check (no hardcoded API keys), Firebase Auth (Google Sign-In via Jetpack Credential Manager + Guest Mode), Cloud Firestore (`firestore.rules`), and on-device ML Kit Translation & Text Recognition (`com.google.mlkit:text-recognition`).
+- **Background Workers (`workers/`):**
+  - `DatabaseAutoExpanderWorker.kt`: `WorkManager` worker (`NetworkType.CONNECTED`) expanding minerals/rocks (Wikipedia PageImages + Macrostrat) and books (Gutendex) into Room.
+  - `FluentPathWorkers.kt`: `WorkScheduler` for YouTube playlist sync, study reports, and database auto-expansion.
 
-- Build: `gradle wrapper --gradle-version 9.3.1`, then `./gradlew :app:assembleDebug` (requires JDK 21 + Android SDK).
-- Unit tests are JUnit 4/Robolectric in `app/src/test`. Run all: `./gradlew :app:testDebugUnitTest`. Single test: `./gradlew :app:testDebugUnitTest --tests "com.example.CurriculumDatabaseSeederTest"`.
-- Instrumented tests in `app/src/androidTest` need a device/emulator.
-- Firestore rules tests (`firestore.test.js`) need the Firestore emulator on `127.0.0.1:8085` plus `@firebase/rules-unit-testing`; no `package.json` is committed and CI does not run them.
+## 4. Audio & Shadowing (`audio/`)
+- `SpeechServices.kt`: `TtsController`, `VoiceRecognizerController`, `PronunciationScorer`.
+- `AudioSpeechManager.kt`: `BreakIterator`-powered sentence/word segmentation and continuous narration for the realistic paged book reader (`AudiobookReaderScreen.kt`).
+- `DeepShadowingManager.kt`: Live word-highlighted `TextToSpeech` (`onRangeStart` + fallback timer, `0.75x`/`1.0x`/`1.15x`, auto-Loop) + `SpeechRecognizer` word-by-word green/orange grading.
+- `CommuteAudioService.kt` & `SoundHapticsManager.kt`: Background media playback and sound/haptic feedback.
 
-## Architecture
+## 5. Key UI Screens (`ui/screens/` & `ui/components/`)
+- `LearnScreen.kt` (Home dashboard, `DailyStatsBar`, `InteractiveReadableText`, Shadowing Studio / GeoPath / Smart AI Studio launchers, CEFR lessons)
+- `ShadowingStudioScreen.kt` (Live word-highlighted Shadowing trainer, tap-word Arabic bubble, Loop/Speed controls, `SpeechRecognizer` scoring, online Wikipedia/Gutendex expander)
+- `AudiobookReaderScreen.kt` (3D page-flip `HorizontalPager` book reader, 4 paper themes, bookmarks, Auto Page-Turn TTS)
+- `GeoPathScreen.kt`, `AiStudioScreen.kt`, `SmartRequestScreen.kt`, `AiFeatureStudioScreen.kt`, `CameraTranslatorScreen.kt`, `DocumentTranslatorScreen.kt`, `SrsReviewScreen.kt`, `LibraryToolsScreen.kt`, `PracticeScreen.kt`, `ProfileScreen.kt`, `SettingsScreen.kt`
+- `ui/components/InteractiveLearningComponents.kt`: `InteractiveReadableText`, `DailyStatsBar`, `AiErrorState`.
 
-- Entry points: `MainActivity` (Compose UI), `FluentPathViewModel` (most app state), `FluentPathApp` (safe Firebase/Coil init).
-- Navigation is manual: `AppTab` enum for 5 bottom tabs and `ActiveOverlay` sealed interface for full-screen screens in `MainActivity`. There is no Navigation Compose; add screens to both `when` blocks instead of a nav graph.
-- Room DB `fluentpath_room_v1.db` (`FluentPathDatabase`, version 5) uses explicit migrations plus `fallbackToDestructiveMigration`. Any schema change needs a new `Migration` and version bump, or user data is wiped. Most entities live in `data/room`; starter word/sentence/rock/mineral/curriculum entities and DAOs live in `data/room/entity` and `data/room/dao`.
-- Separate read-only SQLite asset `app/src/main/assets/databases/fluentpath_offline.db` is copied by `OfflineDictionaryHelper`; bump its `DB_VERSION` when changing the asset or existing installs keep the old copy. Rebuild data with `python3 scripts/extend_geo_db.py` (drops/recreates geo tables, idempotent).
-- Curriculum JSON in `assets/curriculum` is seeded by `CurriculumDatabaseSeeder` using DataStore `LOCAL_CURRICULUM_VERSION` and `INSERT IGNORE` to preserve SM-2 progress. Bump `CURRENT_LOCAL_CURRICULUM_VERSION` when adding packs; do not replace user progress.
-- `CurriculumAssetsImporter` is a second seed path for `vocab_a1_c2.json`, lessons, roleplays, idioms, and built-in books; it runs only when Room vocabulary is empty.
-- `assets/seed/{words,sentences,rocks,minerals,curriculum}` is loaded by `SeedDataLoader` into the version-5 Room tables. Missing folders are skipped; it only runs when the matching table is empty.
+## 6. Build & Verification Commands
+```bash
+# Local / GitHub Actions (with wrapper)
+./gradlew :app:assembleDebug --no-daemon
 
-## Firebase and config
-
-- Firebase is optional: there is no `google-services.json`; `googleServices.missing.passthrough=true` and `MissingGoogleServicesStrategy.WARN` allow builds, and init is wrapped in `runCatching`. Do not add secrets to fix missing config.
-- Firestore rules are default-deny and field-allowlisted. Add every new field/collection to `firestore.rules` and `firestore.test.js` or client writes fail. User data lives under `users/{uid}/{bookmarks,writing_history,srs_cards,books}`; curated global collections are read-only.
-- `.env` feeds the Secrets Gradle plugin; `GEMINI_API_KEY` becomes `BuildConfig.GEMINI_API_KEY`. `.env` is gitignored, `.env.example` is the template, and a user-entered key in DataStore takes priority.
-- Do not change the signing configs in `app/build.gradle.kts`. README step 5 (remove the debug `signingConfig`) is stale; the source comments and CI require them. CI generates a fallback keystore if secrets are missing.
-
-## Gotchas
-
-- Version code/name come from `VERSION_CODE`/`VERSION_NAME` or `appVersionCode`/`appVersionName` properties; CI uses `1.0.<run_number>`.
-- The 8 dynamic launcher icons are `activity-alias` entries in `AndroidManifest.xml`, switched by `com.englishmastery.fluentpath.LiveIconManager`. Keep aliases and `ALL_ALIAS_SUFFIXES` in sync.
-- `LiveIconManager` intentionally uses package `com.englishmastery.fluentpath` (matching applicationId) while app code uses `com.example`; do not "fix" this split.
-- UI is Arabic-first with RTL support (`values-ar`, `supportsRtl`). Keep Arabic and English strings in sync.
-
-## Git Workflow Rules
-- After completing any code modifications or feature requests, always run `git status`, stage all changes, commit with a clear descriptive message, and push directly to `origin main`.
+# Run local JVM / Robolectric unit tests
+./gradlew :app:testDebugUnitTest --no-daemon
+```

@@ -2,10 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -13,7 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
         <intent>
@@ -28,7 +24,6 @@
     </queries>
 
     <application
-        android:name=".FluentPathApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -39,34 +34,20 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.MyApplication"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
 
-        <!-- Dynamic Live Launcher Icons (8 <activity-alias> switched via LiveIconManager) -->
+        <!-- 1. Classic Original Default Icon (enabled=true by default) -->
         <activity-alias
-            android:name=".MainActivityDefault"
+            android:name=".MainActivityClassic"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_default"
-            android:roundIcon="@mipmap/ic_launcher_default"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -75,6 +56,7 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 2. Sky & River -->
         <activity-alias
             android:name=".MainActivitySky"
             android:enabled="false"
@@ -89,6 +71,7 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 3. Royal Emerald -->
         <activity-alias
             android:name=".MainActivityEmerald"
             android:enabled="false"
@@ -103,6 +86,7 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 4. Geo Crystal & Compass -->
         <activity-alias
             android:name=".MainActivityCyan"
             android:enabled="false"
@@ -117,6 +101,7 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 5. Mystery Detective -->
         <activity-alias
             android:name=".MainActivityPurple"
             android:enabled="false"
@@ -131,6 +116,7 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 6. Obsidian & Copper -->
         <activity-alias
             android:name=".MainActivityCopper"
             android:enabled="false"
@@ -145,6 +131,22 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 7. Futuristic HUD -->
+        <activity-alias
+            android:name=".MainActivityHud"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_hud"
+            android:roundIcon="@mipmap/ic_launcher_hud"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 8. Desert Turquoise -->
         <activity-alias
             android:name=".MainActivitySand"
             android:enabled="false"
@@ -159,12 +161,58 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 9. Swiss Minimalist -->
         <activity-alias
             android:name=".MainActivityMinimal"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_minimal"
             android:roundIcon="@mipmap/ic_launcher_minimal"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 10. Aurora Borealis -->
+        <activity-alias
+            android:name=".MainActivityAurora"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_aurora"
+            android:roundIcon="@mipmap/ic_launcher_aurora"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 11. Vintage Field Notebook -->
+        <activity-alias
+            android:name=".MainActivityFieldbook"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_fieldbook"
+            android:roundIcon="@mipmap/ic_launcher_fieldbook"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 12. Arctic Frost -->
+        <activity-alias
+            android:name=".MainActivityFrost"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_frost"
+            android:roundIcon="@mipmap/ic_launcher_frost"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -222,18 +270,16 @@
                 android:resource="@xml/fluentpath_widget_info" />
         </receiver>
 
-        <!-- Jetpack Glance Interactive Home Widget -->
-        <receiver
-            android:name=".widget.FluentPathGlanceWidgetReceiver"
-            android:exported="true"
-            android:label="@string/glance_widget_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
+        <!-- Secure FileProvider for sharing translated PDF/DOCX/EPUB/SRT/TXT files -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
             <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/fluentpath_glance_widget_info" />
-        </receiver>
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

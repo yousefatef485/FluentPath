@@ -164,13 +164,22 @@ class TtsController(context: Context) {
                 targetOption?.localeTag?.startsWith("en-CA", true) == true -> Locale.CANADA
                 else -> Locale.US
             }
-            val langResult = engine.setLanguage(locale)
-            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                engine.setLanguage(Locale.US)
+            val offlineMatch = runCatching {
+                engine.voices?.firstOrNull { v ->
+                    !v.isNetworkConnectionRequired && v.locale.toLanguageTag().startsWith(locale.toLanguageTag().take(5), true)
+                }
+            }.getOrNull()
+            if (offlineMatch != null) {
+                runCatching { engine.voice = offlineMatch }
+            } else {
+                val langResult = engine.setLanguage(locale)
+                if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.setLanguage(Locale.US)
+                }
             }
         }
 
-        val finalRate = (persona?.rate ?: speechRate).coerceIn(0.65f, 1.4f)
+        val finalRate = speechRate.coerceIn(0.65f, 1.4f)
         val finalPitch = ((targetOption?.pitchFallback ?: 1.0f) * (persona?.pitch ?: 1.0f)).coerceIn(0.75f, 1.3f)
         engine.setSpeechRate(finalRate)
         engine.setPitch(finalPitch)

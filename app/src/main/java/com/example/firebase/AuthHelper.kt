@@ -8,52 +8,33 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
+import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 private const val AUTH_TAG = "Auth"
 
-/**
- * Returns the default [FirebaseAuth] instance safely wrapped in [runCatching],
- * avoiding startup crashes if Firebase / google-services.json is unconfigured.
- */
-fun safeFirebaseAuth(): FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
-
-fun safeAuthStateFlow(): Flow<FirebaseUser?> {
-    val auth = safeFirebaseAuth() ?: return flowOf(null)
-    return auth.authStateFlow()
-}
-
 fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-    trySend(runCatching { currentUser }.getOrNull())
-    val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-        trySend(runCatching { firebaseAuth.currentUser }.getOrNull())
+    val listener = FirebaseAuth.AuthStateListener { auth ->
+        trySend(auth.currentUser)
     }
-    runCatching { addAuthStateListener(listener) }
-    awaitClose { runCatching { removeAuthStateListener(listener) } }
-}
-
-@Suppress("DiscouragedApi")
-fun resolveDefaultWebClientId(context: Context): String? {
-    return runCatching {
-        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        if (resId != 0) context.getString(resId).takeIf { it.isNotBlank() } else null
-    }.getOrNull()
+    addAuthStateListener(listener)
+    awaitClose { removeAuthStateListener(listener) }
 }
 
 fun attemptAutoSignIn(
@@ -63,16 +44,13 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    val auth = safeFirebaseAuth()
-    if (auth == null) {
-        onUnauthenticated()
-        return
-    }
-    if (runCatching { auth.currentUser }.getOrNull() != null) {
+    if (Firebase.auth.currentUser != null) {
         onAuthSuccess()
         return
     }
-    val clientId = resolveDefaultWebClientId(context) ?: run {
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
         onUnauthenticated()
         return
     }
@@ -94,7 +72,7 @@ fun attemptAutoSignIn(
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(
+                Firebase.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
                 onAuthSuccess()
@@ -112,22 +90,13 @@ fun onGoogleSignInClicked(
     credentialManager: CredentialManager,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    onAuthCancelled: () -> Unit = {}
 ) {
-    val auth = safeFirebaseAuth()
-    if (auth == null) {
-        onAuthError(
-            "خدمة Firebase Auth غير مهيأة حالياً.\n" +
-                "يرجى مراجعة ملف google-services.json أو استخدام زر «المتابعة كضيف» حالياً."
-        )
-        return
-    }
-    val clientId = resolveDefaultWebClientId(context)
-    if (clientId == null) {
-        onAuthError(
-            "تسجيل الدخول عبر Google غير مفعّل بعد في إعدادات Firebase.\n" +
-                "يرجى تفعيل Google Sign-In في Firebase Console أو استخدام زر «المتابعة كضيف» حالياً."
-        )
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
+        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -142,31 +111,24 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(
+                Firebase.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
                 onAuthSuccess()
             } else {
-                onAuthError("نوع بيانات الاعتماد المستلم غير مدعوم. حاول مجدداً أو تابع كضيف.")
+                onAuthError("Unexpected credential type received.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthError(
-                "تم إلغاء نافذة تسجيل الدخول بـ Google. تأكد من اختيار حساب Google أو اضغط «المتابعة كضيف».\n" +
-                    "(Google Sign-In was dismissed — verify SHA-1 in Firebase Console or continue as Guest.)"
-            )
-        } catch (e: NoCredentialException) {
-            Log.e(AUTH_TAG, "No Google credentials found", e)
-            onAuthError(
-                "لم يتم العثور على حساب Google جاهز على الجهاز أو أن بصمة SHA-1 غير مضافة في Firebase Console. يمكنك المتابعة كضيف الآن!"
-            )
+            Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+            onAuthCancelled()
+            onAuthError("تم إلغاء تسجيل الدخول بجوجل. يمكنك المحاولة مرة أخرى أو المتابعة كضيف فوراً.")
+        } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+            Log.e(AUTH_TAG, "No Google credential available: ${e.message}", e)
+            onAuthError("تعذّر العثور على حساب Google جاهز على الجهاز (أو تأكد من إضافة بصمة SHA-1 في Firebase Console). يمكنك المتابعة كضيف الآن.")
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            val detail = e.localizedMessage ?: "Unknown authentication error"
-            onAuthError(
-                "فشل تسجيل الدخول بـ Google: $detail\n" +
-                    "تأكد من إضافة بصمة SHA-1 في Firebase Console أو استخدم «المتابعة كضيف»."
-            )
+            val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "خطأ غير متوقع"
+            onAuthError("فشل تسجيل الدخول بجوجل: $detail\nتأكد من اتصال الإنترنت وإضافة بصمة SHA-1 في Firebase، أو اضغط «المتابعة كضيف».")
         }
     }
 }
@@ -183,7 +145,7 @@ fun signOutUser(
             } catch (e: Exception) {
                 Log.w(AUTH_TAG, "Failed to clear credential state: ${e.message}")
             } finally {
-                runCatching { safeFirebaseAuth()?.signOut() }
+                Firebase.auth.signOut()
                 onSignOutComplete()
             }
         }

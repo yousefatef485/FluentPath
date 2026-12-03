@@ -629,4 +629,223 @@ class AiTutorRepository {
             Result.failure(Exception(e.localizedMessage ?: "Failed to generate feature."))
         }
     }
+
+    private val microLessonSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "titleAr" to Schema.string(description = "Arabic micro-lesson title."),
+                "titleEn" to Schema.string(description = "English micro-lesson title."),
+                "explanationAr" to Schema.string(description = "Clear, friendly Arabic lesson explaining the user's difficult words/mistakes."),
+                "examples" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "en" to Schema.string(),
+                            "ar" to Schema.string()
+                        )
+                    )
+                ),
+                "quiz" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "question" to Schema.string(),
+                            "options" to Schema.array(Schema.string()),
+                            "answerIndex" to Schema.integer(),
+                            "arabicExplanation" to Schema.string()
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private val chapterQuizSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "questions" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "question" to Schema.string(description = "Comprehension question in English based on the chapter."),
+                            "options" to Schema.array(Schema.string(description = "4 multiple-choice options.")),
+                            "answerIndex" to Schema.integer(description = "Zero-based index of the correct option (0-3)."),
+                            "arabicExplanation" to Schema.string(description = "Short Arabic explanation of why the answer is correct.")
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private val smartActionSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "resultType" to Schema.enumeration(
+                    values = listOf(
+                        "CUSTOM_FLASHCARDS",
+                        "INTERACTIVE_QUIZ",
+                        "AUDIO_STORY",
+                        "STUDY_PLAN",
+                        "ROLEPLAY_SCENARIO",
+                        "APP_ACTION"
+                    ),
+                    description = "Select the single best action type matching the user's request."
+                ),
+                "titleAr" to Schema.string(description = "Clear Arabic title for the generated item or action."),
+                "titleEn" to Schema.string(description = "Clear English title."),
+                "summaryAr" to Schema.string(description = "Short Arabic explanation of what was created or executed."),
+                "flashcards" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "word" to Schema.string(),
+                            "phonetic" to Schema.string(),
+                            "arabicMeaning" to Schema.string(),
+                            "exampleEn" to Schema.string()
+                        )
+                    )
+                ),
+                "quizQuestions" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "question" to Schema.string(),
+                            "options" to Schema.array(Schema.string()),
+                            "answerIndex" to Schema.integer(),
+                            "arabicExplanation" to Schema.string()
+                        )
+                    )
+                ),
+                "storyContentEn" to Schema.string(description = "Full English story or article (~200-350 words) when resultType is AUDIO_STORY."),
+                "storyLevel" to Schema.string(description = "CEFR level A1-C2."),
+                "studyPlanDays" to Schema.array(
+                    Schema.obj(
+                        properties = mapOf(
+                            "dayTitle" to Schema.string(),
+                            "tasks" to Schema.array(Schema.string())
+                        )
+                    )
+                ),
+                "roleplayTitleEn" to Schema.string(description = "Roleplay scenario English title."),
+                "roleplayTitleAr" to Schema.string(description = "Roleplay scenario Arabic title."),
+                "roleplayStarterEn" to Schema.string(description = "First AI greeting sentence to start the conversation."),
+                "appActionCommand" to Schema.string(
+                    description = "For APP_ACTION only: one of SET_DARK_MODE, SET_LIGHT_MODE, INCREASE_FONT, DECREASE_FONT, SET_SPEED_SLOW, SET_SPEED_NORMAL, SET_SPEED_FAST, ENABLE_ATKINSON_FONT, ENABLE_SILENT_MODE, DISABLE_SILENT_MODE, ENABLE_CONTINUOUS_LISTENING."
+                )
+            ),
+            optionalProperties = listOf(
+                "flashcards",
+                "quizQuestions",
+                "storyContentEn",
+                "storyLevel",
+                "studyPlanDays",
+                "roleplayTitleEn",
+                "roleplayTitleAr",
+                "roleplayStarterEn",
+                "appActionCommand"
+            )
+        )
+    }
+
+    suspend fun generateMicroLessonFromHardWords(
+        hardWords: List<String>,
+        level: CefrLevel
+    ): Result<JSONObject> {
+        return try {
+            val wordsText = hardWords.ifEmpty { listOf("resilience", "hypothesis", "negotiate", "breakthrough") }
+                .joinToString(", ")
+            val prompt = """
+                You are an expert English tutor for Arabic learners (target CEFR level: ${level.code}).
+                The learner struggled with these words/mistakes: $wordsText.
+                Create a focused, memorable micro-lesson in Arabic explaining how to master and remember them,
+                with 3 natural bilingual examples and 3 multiple-choice quiz questions.
+            """.trimIndent()
+            val response = withTimeout(AI_TIMEOUT_MS) { jsonModel(microLessonSchema).generateContent(prompt) }
+            val raw = response.text ?: return Result.failure(IllegalStateException("Empty micro-lesson response"))
+            Result.success(JSONObject(raw))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun summarizeBookChapterArabic(
+        chapterTitle: String,
+        chapterText: String
+    ): Result<String> {
+        return try {
+            val prompt = """
+                لخّص الفصل التالي من الكتاب باللغة العربية الفصحى الواضحة والمنظمة في نقاط رئيسية (5-7 نقاط)، مع إبراز أهم 5 مفردات إنجليزية وردت في الفصل وترجمتها.
+                عنوان الفصل: $chapterTitle
+                النص:
+                ${chapterText.take(6500)}
+            """.trimIndent()
+            val response = withTimeout(AI_TIMEOUT_MS) { plainTextModel.generateContent(prompt) }
+            val text = response.text?.trim().orEmpty()
+            if (text.isBlank()) Result.failure(IllegalStateException("Empty chapter summary"))
+            else Result.success(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun generateChapterQuiz(
+        chapterTitle: String,
+        chapterText: String
+    ): Result<List<QuizQuestion>> {
+        return try {
+            val prompt = """
+                Generate EXACTLY 5 multiple-choice reading comprehension questions (with 4 options each) testing understanding of this book chapter.
+                Provide a brief Arabic explanation for every answer.
+                Chapter Title: $chapterTitle
+                Chapter Text:
+                ${chapterText.take(6500)}
+            """.trimIndent()
+            val response = withTimeout(AI_TIMEOUT_MS) { jsonModel(chapterQuizSchema).generateContent(prompt) }
+            val raw = response.text ?: return Result.failure(IllegalStateException("Empty chapter quiz"))
+            val arr = JSONObject(raw).optJSONArray("questions") ?: JSONArray()
+            val questions = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val optArr = o.optJSONArray("options") ?: JSONArray()
+                val opts = (0 until optArr.length()).map { optArr.getString(it) }
+                QuizQuestion(
+                    question = o.optString("question"),
+                    options = opts,
+                    answerIndex = o.optInt("answerIndex", 0).coerceIn(0, (opts.size - 1).coerceAtLeast(0)),
+                    arabicExplanation = o.optString("arabicExplanation")
+                )
+            }
+            Result.success(questions)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun executeSmartRequest(
+        userPrompt: String,
+        level: CefrLevel
+    ): Result<JSONObject> {
+        return try {
+            val prompt = """
+                You are FluentPath's In-App AI Smart Studio & Action Engine for an Arabic-speaking learner (CEFR ${level.code}).
+                Analyze the user's natural-language request (Arabic or English) and route it to EXACTLY ONE resultType:
+                - APP_ACTION: when the user asks to change app settings (dark mode, light mode, font size, speech speed 0.75x/1x/1.25x, Atkinson font, silent no-mic mode, continuous listening).
+                - CUSTOM_FLASHCARDS: when the user asks for vocabulary cards, words, phrases, or grammar cards (generate 6-10 rich flashcards).
+                - INTERACTIVE_QUIZ: when the user asks for a test, quiz, exercise, or error correction drill (generate 5 multiple-choice questions).
+                - AUDIO_STORY: when the user asks for a story, reading passage, essay, or knowledge article to listen to (write 220-320 words in clean English sentences in storyContentEn).
+                - STUDY_PLAN: when the user asks for a study schedule, roadmap, or daily plan (generate 5-7 structured days with actionable tasks in studyPlanDays).
+                - ROLEPLAY_SCENARIO: when the user asks to practice a conversation, interview, or dialogue scenario (fill roleplayTitleEn, roleplayTitleAr, roleplayStarterEn).
+
+                User request: $userPrompt
+            """.trimIndent()
+            val response = withTimeout(AI_TIMEOUT_MS) { jsonModel(smartActionSchema).generateContent(prompt) }
+            val raw = response.text ?: return Result.failure(IllegalStateException("Empty Smart Action Engine response"))
+            Result.success(JSONObject(raw))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

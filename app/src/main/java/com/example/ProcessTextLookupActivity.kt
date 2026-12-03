@@ -16,12 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,20 +39,13 @@ import com.example.audio.TtsController
 import com.example.data.AppSettings
 import com.example.data.AppSettingsStore
 import com.example.data.DictionaryEntry
-import com.example.data.GeminiRepository
 import com.example.data.OfflineDictionaryHelper
 import com.example.data.SpeechAccent
-import com.example.data.TranslationEngineManager
-import com.example.data.room.FluentPathDatabase
-import com.example.data.room.SpacedRepetitionEntity
-import com.example.firebase.configureAppCheck
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.EnglishLtrBlock
 import com.example.ui.components.EnglishText
 import com.example.ui.theme.FluentPathTheme
 import com.example.ui.theme.PhoneticTextStyle
-import kotlinx.coroutines.launch
-import java.util.Locale
 
 class ProcessTextLookupActivity : AppCompatActivity() {
 
@@ -65,12 +53,9 @@ class ProcessTextLookupActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         ttsController = TtsController(applicationContext)
         val offlineDb = OfflineDictionaryHelper(applicationContext)
         val settingsStore = AppSettingsStore(applicationContext)
-        val translator = TranslationEngineManager(GeminiRepository(), offlineDb)
-        val roomDb = FluentPathDatabase.getInstance(applicationContext)
 
         val selectedText = intent
             ?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
@@ -85,19 +70,12 @@ class ProcessTextLookupActivity : AppCompatActivity() {
 
         setContent {
             val settings by settingsStore.settingsFlow.collectAsState(initial = AppSettings())
-            val scope = rememberCoroutineScope()
             var entry by remember { mutableStateOf<DictionaryEntry?>(null) }
-            var instantTranslation by remember { mutableStateOf<String?>(null) }
-            var loading by remember { mutableStateOf(true) }
-            var savedToSrs by remember { mutableStateOf(false) }
+            var loaded by remember { mutableStateOf(false) }
 
             LaunchedEffect(selectedText) {
-                loading = true
-                val dictHit = offlineDb.lookupWord(selectedText)
-                entry = dictHit
-                instantTranslation = dictHit?.arabicMeaning?.takeIf { it.isNotBlank() }
-                    ?: translator.translateEnToAr(selectedText, preferContextualAi = false)
-                loading = false
+                entry = offlineDb.lookupWord(selectedText)
+                loaded = true
             }
 
             FluentPathTheme(settings = settings) {
@@ -121,13 +99,13 @@ class ProcessTextLookupActivity : AppCompatActivity() {
                             EnglishLtrBlock(modifier = Modifier.weight(1f)) {
                                 Column {
                                     Text(
-                                        text = "FluentPath · ترجمة فورية",
+                                        text = "FluentPath",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     EnglishText(
-                                        text = entry?.word ?: selectedText.take(90),
-                                        style = MaterialTheme.typography.titleLarge,
+                                        text = entry?.word ?: selectedText.take(60),
+                                        style = MaterialTheme.typography.headlineSmall,
                                         fontWeight = FontWeight.Bold
                                     )
                                     val ipa = entry?.phonetic.orEmpty()
@@ -137,13 +115,7 @@ class ProcessTextLookupActivity : AppCompatActivity() {
                                 }
                             }
                             FilledTonalIconButton(
-                                onClick = {
-                                    ttsController.speak(
-                                        text = selectedText,
-                                        accent = SpeechAccent.US,
-                                        speechRate = settings.speechSpeed
-                                    )
-                                },
+                                onClick = { ttsController.speak(selectedText, SpeechAccent.US) },
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
@@ -153,75 +125,31 @@ class ProcessTextLookupActivity : AppCompatActivity() {
                             }
                         }
 
-                        if (loading) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Text("جاري الترجمة الفورية…", style = MaterialTheme.typography.bodySmall)
-                            }
-                        } else {
-                            val resolvedMeaning = instantTranslation.orEmpty().ifBlank {
-                                stringResource(R.string.floating_word_not_found)
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        if (loaded) {
+                            val resolved = entry
+                            if (resolved != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    ArabicTextBlock(
-                                        text = resolvedMeaning,
-                                        isTitle = true,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    val ex = entry?.example.orEmpty()
-                                    if (ex.isNotBlank()) {
-                                        EnglishText(text = ex, style = MaterialTheme.typography.bodyMedium)
+                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ArabicTextBlock(
+                                            text = resolved.arabicMeaning,
+                                            isTitle = true,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        if (resolved.example.isNotBlank()) {
+                                            EnglishText(text = resolved.example, style = MaterialTheme.typography.bodyMedium)
+                                        }
                                     }
                                 }
+                            } else {
+                                ArabicTextBlock(
+                                    text = stringResource(R.string.floating_word_not_found),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        }
-
-                        // Save directly into SM-2 Review Queue without leaving the active app
-                        FilledTonalButton(
-                            onClick = {
-                                scope.launch {
-                                    val key = selectedText.lowercase(Locale.US)
-                                        .replace(Regex("[^a-z0-9]+"), "_")
-                                        .trim('_')
-                                        .ifBlank { "ext_${System.currentTimeMillis()}" }
-                                    roomDb.srsDao().upsertReview(
-                                        SpacedRepetitionEntity(
-                                            wordId = "proc_$key",
-                                            word = entry?.word ?: selectedText.take(80),
-                                            phonetic = entry?.phonetic.orEmpty(),
-                                            arabicMeaning = instantTranslation.orEmpty().ifBlank { "كلمة محفوظة" },
-                                            exampleEn = entry?.example.orEmpty(),
-                                            level = "B1",
-                                            domain = "ProcessText",
-                                            nextReviewEpochMs = System.currentTimeMillis()
-                                        )
-                                    )
-                                    savedToSrs = true
-                                }
-                            },
-                            enabled = !loading && !savedToSrs,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (savedToSrs) Icons.Rounded.CheckCircle else Icons.Rounded.BookmarkAdd,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (savedToSrs) "✅ تم الحفظ في مراجعة SM-2 بنجاح!" else "حفظ في جدول المراجعة (SM-2)"
-                            )
                         }
 
                         Row(

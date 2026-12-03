@@ -245,65 +245,60 @@ test("Owner can create, list, and delete writing_history entries and invalid sco
   await assertSucceeds(historyCol.doc("eval_1").delete());
 });
 
-test("Authenticated users can read curriculum_updates while client writes are blocked", async () => {
-  const unauthDb = testEnv.unauthenticatedContext().firestore();
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-
+test("app_config/latest_release and curriculum collections are read-only and reject all client writes", async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await ctx.firestore().collection("curriculum_updates").doc("geo_pack_v1").set({
-      pack_id: "geophysics_exploration_v1",
-      version: 1,
-      domain: "Geophysics",
+    const db = ctx.firestore();
+    await db.collection("app_config").doc("latest_release").set({
+      versionCode: 2,
+      versionName: "1.0.2",
+      releaseNotes: "New features",
+      downloadUrl: "https://github.com/yousefatef485/FluentPath/releases/latest",
+    });
+    await db.collection("curriculum_vocab").doc("cloud_v1").set({
+      word: "Resilient",
+      phonetic: "/rɪˈzɪl.jənt/",
+      arabicMeaning: "مرن وقادر على التعافي",
+      exampleEn: "Resilient learners keep improving daily.",
+      exampleAr: "المتعلمون المرنون يتحسنون يومياً.",
+      level: "B2",
+      domain: "daily_life",
+    });
+    await db.collection("curriculum_lessons").doc("cloud_l1").set({
+      level: "B2",
+      titleEn: "Mixed Conditionals",
+      titleAr: "الجمل الشرطية المختلطة",
+      explanationAr: "تُستخدم للربط بين شرط في الماضي ونتيجة في الحاضر.",
+      examplesJson: "[]",
+      quizJson: "[]",
     });
   });
 
-  await assertFails(unauthDb.collection("curriculum_updates").get());
-  await assertSucceeds(aliceDb.collection("curriculum_updates").get());
-  await assertFails(
-    aliceDb.collection("curriculum_updates").doc("malicious").set({ word: "hacked" })
-  );
-});
-
-test("Owner can sync srs_cards and user books while cross-user and invalid payloads fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const nowMs = Date.now();
 
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("srs_cards").doc("geo_001").set({
-      wordId: "geo_001",
-      word: "Seismic Reflection",
-      phonetic: "/ˈsaɪzmɪk rɪˈflɛkʃən/",
-      arabicMeaning: "الانعكاس السيزمي",
-      exampleEn: "Seismic reflection surveys revealed an anticlinal trap.",
-      level: "C1",
-      domain: "Geophysics",
-      repetitions: 1,
-      intervalDays: 1,
-      easeFactor: 2.5,
-      nextReviewEpochMs: nowMs + 86400000,
-      lastReviewedEpochMs: nowMs,
-      lapseCount: 0,
-    })
-  );
+  // Read allowed for latest_release & curriculum collections
+  await assertSucceeds(unauthDb.collection("app_config").doc("latest_release").get());
+  await assertSucceeds(aliceDb.collection("app_config").doc("latest_release").get());
+  await assertSucceeds(unauthDb.collection("curriculum_vocab").get());
+  await assertSucceeds(aliceDb.collection("curriculum_lessons").get());
 
+  // Other app_config docs & listing app_config must fail
+  await assertFails(aliceDb.collection("app_config").doc("secrets").get());
+  await assertFails(aliceDb.collection("app_config").get());
+
+  // All client writes must fail
   await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("srs_cards").get()
+    aliceDb.collection("app_config").doc("latest_release").set({ versionCode: 99 })
   );
-
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("books").doc("book_1").set({
-      id: "book_1",
-      title: "Geophysics Field Manual",
-      arabicTitle: "دليل الجيوفيزياء الميداني",
-      description: "Field handbook",
-      fullTextEn: "Chapter 1: Bouguer Anomaly and Gravity Corrections.",
-      updatedAtMs: nowMs,
-    })
-  );
-
   await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("books").get()
+    aliceDb.collection("curriculum_vocab").doc("hack").set({ word: "hack" })
+  );
+  await assertFails(
+    aliceDb.collection("curriculum_lessons").doc("hack").set({ titleEn: "hack" })
+  );
+  await assertSucceeds(unauthDb.collection("cloud_books").get());
+  await assertSucceeds(aliceDb.collection("cloud_books").get());
+  await assertFails(
+    aliceDb.collection("cloud_books").doc("hack").set({ title: "hack" })
   );
 });
-

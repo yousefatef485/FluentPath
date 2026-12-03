@@ -7,7 +7,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
-import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
@@ -16,48 +15,42 @@ import com.example.audio.RichSpeechResult
 import com.example.audio.TtsController
 import com.example.audio.VoiceOption
 import com.example.data.AiTutorRepository
+import com.example.data.AppLanguageOption
 import com.example.data.AppReleaseInfo
 import com.example.data.AppSettings
 import com.example.data.AppSettingsStore
-import com.example.data.AppShapeTheme
+import com.example.data.AppThemeOption
 import com.example.data.BookRepository
 import com.example.data.CefrLevel
-import com.example.data.ChapterQuizBundle
 import com.example.data.CurriculumData
 import com.example.data.CurriculumSyncManager
 import com.example.data.CustomAiFeatureRow
 import com.example.data.DictionaryEntry
+import com.example.data.EnglishFontOption
 import com.example.data.FahhemniAiBreakdown
-import com.example.data.GeminiRepository
+import com.example.data.FontSizePreset
 import com.example.data.GeoAiAnalysisResult
 import com.example.data.GeoAnalyticalKbRow
 import com.example.data.GeoMineralRow
 import com.example.data.GeoRockRow
 import com.example.data.GeoTermRow
-import com.example.data.GlobalKnowledgeRepository
 import com.example.data.GrammarBook
 import com.example.data.IdiomRow
-import com.example.data.ImmersionMood
-import com.example.data.ImmersionSessionContent
-import com.example.data.ImmersionSessionGenerator
 import com.example.data.ImportedBookRow
 import com.example.data.IrregularVerbRow
-import com.example.data.LauncherIconOption
+import com.example.data.LessonItem
 import com.example.data.LinguisticLabsData
-import com.example.data.MicroChatMessage
 import com.example.data.MistakeCategory
 import com.example.data.OfflineDbStats
 import com.example.data.OfflineDictionaryHelper
 import com.example.data.OfflineWordRow
 import com.example.data.PlaylistVideoRow
+import com.example.data.QuizQuestion
 import com.example.data.RoleplayMessage
-import com.example.data.SmartAiResult
-import com.example.data.SmartFlashcard
 import com.example.data.SpeechAccent
 import com.example.data.StoryBook
 import com.example.data.SyntaxSegment
 import com.example.data.ThemeMode
-import com.example.data.TranslationEngineManager
 import com.example.data.UserProgress
 import com.example.data.UserProgressRepository
 import com.example.data.VoiceCoachEvaluation
@@ -66,47 +59,34 @@ import com.example.data.WritingEntry
 import com.example.data.WritingEvaluation
 import com.example.data.YouTubeFeedParser
 import com.example.data.YouTubePlaylistRow
-import com.example.data.local.CurriculumDatabaseSeeder
-import com.example.data.local.CurriculumLocalRepository
-import com.example.data.local.GrammarLessonEntity
-import com.example.data.local.IdiomEntity
-import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
-import com.example.data.local.SeedDataLoader
-import com.example.data.local.VocabularyEntity
+import com.example.data.room.BookChapterEntity
 import com.example.data.room.BookEntity
-import com.example.data.room.CachedGeoMineralEntity
-import com.example.data.room.CachedGeoRockEntity
-import com.example.data.room.CachedGlobalBookEntity
-import com.example.data.room.CachedWikiEntity
-import com.example.data.room.CachedWordEntity
-import com.example.data.room.CurriculumAssetsImporter
-import com.example.data.room.FluentPathDatabase
-import com.example.data.room.GeneratedMiniLessonEntity
+import com.example.data.room.CurriculumRoomRepository
+import com.example.data.room.CurriculumRoomRepository.Companion.toLessonItem
+import com.example.data.room.ExpressionEntity
+import com.example.data.room.RoleplayScenarioEntity
 import com.example.data.room.SavedAiCreationEntity
-import com.example.data.room.Sm2Algorithm
-import com.example.data.room.SpacedRepetitionEntity
-import com.example.data.room.StudyStatsEntity
-import com.example.firebase.RemoteConfigManager
-import com.example.firebase.RemoteFeatureFlags
-import com.example.firebase.safeFirebaseAuth
+import com.example.data.room.SrsCardEntity
+import com.example.data.room.VocabItemEntity
+import com.example.data.CameraAiStreamEvent
+import com.example.data.CameraTranslationManager
+import com.example.data.PermanentVaultStorage
+import com.example.data.room.GeoExpandedItemEntity
+import com.example.data.room.ShadowingDatabaseExpander
+import com.example.data.room.ShadowingRepository
+import com.example.data.room.ShadowingTrackEntity
+import com.example.translation.TranslationEngineManager
+import com.example.translation.TranslationEngineType
+import com.example.translation.TranslationLang
 import com.example.ui.components.FahhemniRequest
-import com.example.ui.theme.AppShapeThemeEngine
-import com.example.ui.theme.FluentThemeStyle
 import com.example.util.ExternalLinksHelper
-import com.example.util.GitHubAppUpdater
-import com.example.util.GitHubReleaseInfo
-import com.example.util.GlobalErrorHandler
-import com.example.util.UpdateDownloadState
 import com.example.widget.FluentPathAppWidgetProvider
-import com.englishmastery.fluentpath.LiveIconManager
-import com.google.firebase.auth.FirebaseAuth
+import com.example.workers.DatabaseAutoExpanderWorker
+import com.example.workers.WorkScheduler
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineExceptionHandler
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -118,7 +98,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
-import kotlin.math.roundToLong
 
 data class VoiceDialogueTurn(
     val id: String = UUID.randomUUID().toString(),
@@ -146,9 +125,6 @@ data class FluentPathUiState(
     val offlineStats: OfflineDbStats = OfflineDbStats(),
     val availableVoices: List<VoiceOption> = emptyList(),
     val releaseUpdate: AppReleaseInfo? = null,
-    val githubReleaseDialog: GitHubReleaseInfo? = null,
-    val isCheckingUpdates: Boolean = false,
-    val updateStatusMessage: String? = null,
     val toastMessage: String? = null,
     // Roleplay AI Chat
     val roleplayScenario: String = "Job Interview",
@@ -203,77 +179,47 @@ data class FluentPathUiState(
     val youtubePlaylists: List<YouTubePlaylistRow> = emptyList(),
     val selectedPlaylistVideos: List<PlaylistVideoRow> = emptyList(),
     val youtubeSyncing: Boolean = false,
-    val youtubeStatusMessage: String = ""
+    val youtubeStatusMessage: String = "",
+    // Room Expanded Curriculum, SRS, Interactive Library & Smart Studio
+    val roomVocab: List<VocabItemEntity> = emptyList(),
+    val roomGrammarLessons: List<LessonItem> = emptyList(),
+    val roomRoleplayScenarios: List<RoleplayScenarioEntity> = emptyList(),
+    val roomExpressions: List<ExpressionEntity> = emptyList(),
+    val srsCards: List<SrsCardEntity> = emptyList(),
+    val dueSrsCards: List<SrsCardEntity> = emptyList(),
+    val roomBooks: List<BookEntity> = emptyList(),
+    val savedAiCreations: List<SavedAiCreationEntity> = emptyList(),
+    val smartRequestLoading: Boolean = false,
+    val smartRequestError: String? = null,
+    val latestSmartCreation: SavedAiCreationEntity? = null,
+    val microLessonLoading: Boolean = false,
+    val microLessonJson: String? = null,
+    val microLessonError: String? = null,
+    val cloudCurriculumSyncing: Boolean = false,
+    val geoExpandedItems: List<GeoExpandedItemEntity> = emptyList(),
+    val vaultBusy: Boolean = false,
+    // Shadowing Studio & Camera AI OCR
+    val shadowingTracks: List<ShadowingTrackEntity> = emptyList(),
+    val shadowingExpanding: Boolean = false,
+    val cameraAiProcessing: Boolean = false,
+    val cameraAiResult: String = "",
+    val cameraAiError: String? = null
 )
 
 class FluentPathViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val auth: FirebaseAuth?
-        get() = safeFirebaseAuth()
+    private val auth = Firebase.auth
     private val progressRepo = UserProgressRepository(application)
     private val aiRepo = AiTutorRepository()
     val offlineDb = OfflineDictionaryHelper(application)
-    val roomDb = FluentPathDatabase.getInstance(application)
+    val roomRepo = CurriculumRoomRepository(application)
+    val shadowingRepo = ShadowingRepository(application)
+    private val cameraTranslationManager = CameraTranslationManager()
+    private val curriculumSyncManager = CurriculumSyncManager(application, roomRepo)
+    val translationEngineManager = TranslationEngineManager()
     val settingsStore = AppSettingsStore(application)
     val ttsController = TtsController(application)
     val audioSpeechManager = AudioSpeechManager(ttsController)
-    val geminiRepo = GeminiRepository { settingsStore.getSnapshot().geminiApiKey }
-    val translationEngine = TranslationEngineManager(geminiRepo, offlineDb)
-    val curriculumSyncManager = CurriculumSyncManager(application, roomDb)
-    val localCurriculumRepo = CurriculumLocalRepository(application, roomDb, settingsStore)
-    val globalKnowledgeRepo = GlobalKnowledgeRepository(roomDb.globalCacheDao(), roomDb.booksDao())
-    val githubUpdater = GitHubAppUpdater(application)
-    val updateDownloadState: StateFlow<UpdateDownloadState> = githubUpdater.downloadState
-
-    val cachedGeoRocks: StateFlow<List<CachedGeoRockEntity>> = globalKnowledgeRepo.observeCachedGeoRocks()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val cachedGeoMinerals: StateFlow<List<CachedGeoMineralEntity>> = globalKnowledgeRepo.observeCachedGeoMinerals()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val roomBooks: StateFlow<List<BookEntity>> = globalKnowledgeRepo.observeRoomBooks()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val cachedGlobalCatalog: StateFlow<List<CachedGlobalBookEntity>> = globalKnowledgeRepo.observeCatalogBooks()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val vmExceptionHandler = CoroutineExceptionHandler { _, throwable ->
-        if (throwable is CancellationException) return@CoroutineExceptionHandler
-        GlobalErrorHandler.reportError(throwable, "FluentPathViewModel")
-        showToast(throwable.localizedMessage ?: "حدث خطأ غير متوقع")
-    }
-
-    val remoteFeatureFlags: StateFlow<RemoteFeatureFlags> = RemoteConfigManager.flags
-
-    val localVocabulary: StateFlow<List<VocabularyEntity>> = localCurriculumRepo.observeVocabulary()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val dueLocalVocabulary: StateFlow<List<VocabularyEntity>> = localCurriculumRepo.observeDueVocabulary()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val localGrammarLessons: StateFlow<List<GrammarLessonEntity>> = localCurriculumRepo.observeGrammarLessons()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val localRoleplayScenarios: StateFlow<List<LocalRoleplayScenarioEntity>> = localCurriculumRepo.observeRoleplayScenarios()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val localIdioms: StateFlow<List<IdiomEntity>> = localCurriculumRepo.observeIdioms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val srsReviews: StateFlow<List<SpacedRepetitionEntity>> = roomDb.srsDao().observeAllReviews()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val dueSrsCount: StateFlow<Int> = roomDb.srsDao().observeDueCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val miniLessons: StateFlow<List<GeneratedMiniLessonEntity>> = roomDb.aiCreationsDao().observeMiniLessons()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val savedAiCreations: StateFlow<List<SavedAiCreationEntity>> = roomDb.aiCreationsDao().observeAiCreations()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val recentStudyStats: StateFlow<List<StudyStatsEntity>> = roomDb.aiCreationsDao().observeRecentStats()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow.stateIn(
         scope = viewModelScope,
@@ -281,7 +227,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = AppSettings()
     )
 
-    private val _uiState = MutableStateFlow(FluentPathUiState(currentUser = auth?.currentUser))
+    private val _uiState = MutableStateFlow(FluentPathUiState(currentUser = auth.currentUser))
     val uiState: StateFlow<FluentPathUiState> = _uiState.asStateFlow()
 
     private var userDataJobs: List<Job> = emptyList()
@@ -289,17 +235,6 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         observeNetworkConnectivity()
-        viewModelScope.launch(vmExceptionHandler) {
-            CurriculumAssetsImporter.ensureSeeded(application, roomDb)
-            CurriculumDatabaseSeeder.seedIfNeeded(application, roomDb, settingsStore)
-            SeedDataLoader(application, roomDb).loadIfNeeded()
-        }
-        viewModelScope.launch(vmExceptionHandler) {
-            RemoteConfigManager.fetchAndActivate()
-        }
-        viewModelScope.launch(vmExceptionHandler) {
-            translationEngine.ensureOfflineModelsReady()
-        }
         viewModelScope.launch {
             ttsController.availableVoices.collect { voices ->
                 _uiState.update { it.copy(availableVoices = voices) }
@@ -311,51 +246,77 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                     context = getApplication(),
                     theme = s.appTheme
                 )
-                if (auth?.currentUser == null && s.isGuestMode) {
-                    _uiState.update {
-                        it.copy(
-                            progress = UserProgress(
-                                userId = "guest",
-                                displayName = "متعلم زائر (ضيف)",
-                                currentLevel = s.guestLevel,
-                                accent = s.guestAccent,
-                                xp = s.guestXp,
-                                streakDays = s.guestStreakDays,
-                                completedLessonIds = s.guestCompletedLessonIds,
-                                masteredWordIds = s.guestMasteredWordIds
-                            )
-                        )
-                    }
-                }
             }
         }
         loadInitialOfflineData()
-        viewModelScope.launch(vmExceptionHandler) {
-            val s = settingsStore.getSnapshot()
-            if (s.checkAppVersionOnLaunch) {
-                val ghRelease = githubUpdater.checkLatestRelease().getOrNull()
-                if (ghRelease != null) {
-                    _uiState.update {
-                        it.copy(
-                            releaseUpdate = AppReleaseInfo(
-                                latestVersionCode = ghRelease.versionCode,
-                                latestVersionName = ghRelease.versionName,
-                                releaseNotes = ghRelease.releaseNotes,
-                                downloadUrl = ghRelease.downloadUrl
-                            ),
-                            githubReleaseDialog = ghRelease
-                        )
-                    }
-                } else {
-                    val release = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
-                    if (release != null) {
-                        _uiState.update { it.copy(releaseUpdate = release) }
-                    }
-                }
+        initializeRoomCurriculumAndObservers()
+        auth.currentUser?.let { onAuthenticatedUser(it) }
+    }
+
+    private fun initializeRoomCurriculumAndObservers() {
+        viewModelScope.launch {
+            roomRepo.ensureBundledAssetsImported()
+            shadowingRepo.ensureSeeded()
+            val restored = PermanentVaultStorage.restoreOnFreshInstallIfAvailable(
+                context = getApplication(),
+                roomRepo = roomRepo,
+                settingsStore = settingsStore,
+                shadowingRepo = shadowingRepo
+            )
+            if (restored) {
+                _uiState.update { it.copy(toastMessage = PermanentVaultStorage.RESTORE_SUCCESS_MESSAGE) }
             }
-            curriculumSyncManager.syncFromCloud()
         }
-        auth?.currentUser?.let { onAuthenticatedUser(it) }
+        viewModelScope.launch {
+            shadowingRepo.observeAll().catch { }.collect { list ->
+                _uiState.update { it.copy(shadowingTracks = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.vocabFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(roomVocab = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.grammarLessonsFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(roomGrammarLessons = list.map { e -> e.toLessonItem() }) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.roleplayScenariosFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(roomRoleplayScenarios = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.expressionsFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(roomExpressions = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.srsCardsFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(srsCards = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.observeDueSrsCards().catch { }.collect { list ->
+                _uiState.update { it.copy(dueSrsCards = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.booksFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(roomBooks = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.savedAiCreationsFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(savedAiCreations = list) }
+            }
+        }
+        viewModelScope.launch {
+            roomRepo.geoExpandedItemsFlow.catch { }.collect { list ->
+                _uiState.update { it.copy(geoExpandedItems = list) }
+            }
+        }
     }
 
     private fun observeNetworkConnectivity() {
@@ -419,8 +380,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         userDataJobs.forEach { it.cancel() }
         val uid = user.uid
 
-        viewModelScope.launch(vmExceptionHandler) {
-            settingsStore.update { it.copy(isGuestMode = false) }
+        viewModelScope.launch {
             progressRepo.ensureUserProfileExists(user.displayName ?: "Learner")
             val currentSettings = settingsStore.getSnapshot()
             if (currentSettings.notificationEmail.isBlank() && !user.email.isNullOrBlank()) {
@@ -432,9 +392,6 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
                     _uiState.update { it.copy(releaseUpdate = release) }
                 }
             }
-            curriculumSyncManager.syncFromCloud()
-            curriculumSyncManager.syncSrsCardsWithCloud(uid)
-            curriculumSyncManager.syncBooksWithCloud(uid)
         }
 
         val j1 = viewModelScope.launch {
@@ -463,132 +420,6 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         userDataJobs = listOf(j1, j2, j3)
     }
 
-    fun enterGuestMode() {
-        viewModelScope.launch {
-            settingsStore.update {
-                it.copy(
-                    isGuestMode = true,
-                    hasCompletedOnboarding = true
-                )
-            }
-            showToast("مرحباً بك في وضع الضيف — بياناتك محفوظة محلياً")
-        }
-    }
-
-    fun completeOnboarding(goal: String, detectedLevel: CefrLevel, dailyMinutes: Int) {
-        viewModelScope.launch {
-            settingsStore.update {
-                it.copy(
-                    hasCompletedOnboarding = true,
-                    onboardingGoal = goal,
-                    dailyGoalMinutes = dailyMinutes,
-                    guestLevel = detectedLevel.code
-                )
-            }
-            if (auth?.currentUser != null) {
-                progressRepo.updateLevel(detectedLevel)
-            }
-        }
-    }
-
-    fun checkAppUpdatesNow() {
-        viewModelScope.launch(vmExceptionHandler) {
-            _uiState.update { it.copy(isCheckingUpdates = true, updateStatusMessage = null) }
-            val ghResult = githubUpdater.checkLatestRelease()
-            if (ghResult.isSuccess) {
-                val ghRelease = ghResult.getOrNull()
-                if (ghRelease != null) {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            githubReleaseDialog = ghRelease,
-                            releaseUpdate = AppReleaseInfo(
-                                latestVersionCode = ghRelease.versionCode,
-                                latestVersionName = ghRelease.versionName,
-                                releaseNotes = ghRelease.releaseNotes,
-                                downloadUrl = ghRelease.downloadUrl
-                            ),
-                            updateStatusMessage = "يتوفر إصدار جديد v${ghRelease.versionName} (${ghRelease.apkSizeMbFormatted})"
-                        )
-                    }
-                    showToast("يتوفر إصدار جديد v${ghRelease.versionName}!")
-                } else {
-                    val upToDateMsg = "أنت تستخدم أحدث إصدار بالفعل (v${BuildConfig.VERSION_NAME})"
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            githubReleaseDialog = null,
-                            updateStatusMessage = upToDateMsg
-                        )
-                    }
-                    showToast(upToDateMsg)
-                }
-            } else {
-                val fallbackRelease = progressRepo.checkLatestReleaseVersion(BuildConfig.VERSION_CODE)
-                if (fallbackRelease != null) {
-                    val mapped = GitHubReleaseInfo(
-                        tagName = "v${fallbackRelease.latestVersionName}",
-                        versionName = fallbackRelease.latestVersionName,
-                        versionCode = fallbackRelease.latestVersionCode,
-                        releaseNotes = fallbackRelease.releaseNotes.ifBlank { "تحديث جديد للتطبيق." },
-                        downloadUrl = fallbackRelease.downloadUrl,
-                        apkSizeBytes = 0L
-                    )
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            releaseUpdate = fallbackRelease,
-                            githubReleaseDialog = mapped
-                        )
-                    }
-                } else {
-                    val errMsg = ghResult.exceptionOrNull()?.localizedMessage
-                        ?: "تعذر التحقق من التحديثات حالياً. تأكد من اتصالك بالإنترنت."
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            updateStatusMessage = errMsg
-                        )
-                    }
-                    showToast(errMsg)
-                }
-            }
-        }
-    }
-
-    fun startGitHubUpdateDownload(release: GitHubReleaseInfo) {
-        githubUpdater.downloadAndInstall(release)
-    }
-
-    fun openInstallPermissionSettings() {
-        githubUpdater.openInstallUnknownAppsSettings()
-    }
-
-    fun retryInstallDownloadedApk() {
-        val state = updateDownloadState.value
-        if (state is UpdateDownloadState.ReadyToInstall) {
-            githubUpdater.launchApkInstaller(state.apkFile)
-        }
-    }
-
-    fun dismissGitHubUpdateDialog() {
-        if (updateDownloadState.value !is UpdateDownloadState.Downloading) {
-            _uiState.update { it.copy(githubReleaseDialog = null) }
-        }
-    }
-
-    fun openReleaseDialogFromBanner(rel: AppReleaseInfo) {
-        val info = GitHubReleaseInfo(
-            tagName = "v${rel.latestVersionName}",
-            versionName = rel.latestVersionName,
-            versionCode = rel.latestVersionCode,
-            releaseNotes = rel.releaseNotes.ifBlank { "تحسينات في الأداء وإصلاحات عامة." },
-            downloadUrl = rel.downloadUrl,
-            apkSizeBytes = 0L
-        )
-        _uiState.update { it.copy(githubReleaseDialog = info) }
-    }
-
     fun setAuthLoading(loading: Boolean) {
         _uiState.update { it.copy(authLoading = loading, authError = null) }
     }
@@ -597,10 +428,31 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(authLoading = false, authError = error) }
     }
 
+    fun enterGuestMode() {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(guestMode = true) }
+            _uiState.update {
+                it.copy(
+                    progress = it.progress.copy(displayName = if (it.progress.displayName.isBlank()) "ضيف · Guest" else it.progress.displayName),
+                    toastMessage = "✅ تم الدخول كضيف — جميع دروسك وكتبك محفوظة محلياً (Room + SQLite)."
+                )
+            }
+        }
+    }
+
+    fun exitGuestModeToSignIn() {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(guestMode = false) }
+        }
+    }
+
     fun signOut() {
         userDataJobs.forEach { it.cancel() }
         userDataJobs = emptyList()
-        runCatching { auth?.signOut() }
+        auth.signOut()
+        viewModelScope.launch {
+            settingsStore.update { it.copy(guestMode = false) }
+        }
         _uiState.update { FluentPathUiState(currentUser = null, isOnline = it.isOnline) }
     }
 
@@ -622,22 +474,16 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun selectLevel(level: CefrLevel) {
-        viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.updateLevel(level)
-            } else {
-                settingsStore.update { it.copy(guestLevel = level.code) }
-            }
+        _uiState.update { it.copy(progress = it.progress.copy(currentLevel = level.code)) }
+        if (auth.currentUser != null) {
+            viewModelScope.launch { progressRepo.updateLevel(level) }
         }
     }
 
     fun selectAccent(accent: SpeechAccent) {
-        viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.updateAccent(accent)
-            } else {
-                settingsStore.update { it.copy(guestAccent = accent.code) }
-            }
+        _uiState.update { it.copy(progress = it.progress.copy(accent = accent.code)) }
+        if (auth.currentUser != null) {
+            viewModelScope.launch { progressRepo.updateAccent(accent) }
         }
     }
 
@@ -670,220 +516,69 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun completeLesson(lessonId: String, xpBonus: Long = 30L) {
-        val mult = remoteFeatureFlags.value.dailyBonusXpMultiplier.coerceAtLeast(1.0)
-        val totalXp = (xpBonus * mult).roundToLong()
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.markLessonCompleted(_uiState.value.progress, lessonId, totalXp)
+            val cur = _uiState.value.progress
+            if (auth.currentUser != null) {
+                progressRepo.markLessonCompleted(cur, lessonId, xpBonus)
             } else {
-                settingsStore.update { s ->
-                    val nextLessons = (s.guestCompletedLessonIds + lessonId).distinct()
-                    s.copy(guestXp = s.guestXp + totalXp, guestCompletedLessonIds = nextLessons)
+                val updatedIds = (cur.completedLessonIds + lessonId).distinct()
+                _uiState.update {
+                    it.copy(progress = cur.copy(completedLessonIds = updatedIds, xp = cur.xp + xpBonus))
                 }
             }
-            recordStudyStatDelta(xpDelta = totalXp.toInt())
             settingsStore.recordDailyActivity(3)
         }
     }
 
     fun toggleWordMastered(wordId: String) {
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.toggleWordMastered(_uiState.value.progress, wordId)
+            val cur = _uiState.value.progress
+            if (auth.currentUser != null) {
+                progressRepo.toggleWordMastered(cur, wordId)
             } else {
-                settingsStore.update { s ->
-                    val cur = s.guestMasteredWordIds.toMutableList()
-                    val added = if (wordId in cur) { cur.remove(wordId); false } else { cur.add(wordId); true }
-                    s.copy(
-                        guestMasteredWordIds = cur,
-                        guestXp = if (added) s.guestXp + 10L else s.guestXp
-                    )
-                }
+                val updated = if (wordId in cur.masteredWordIds) cur.masteredWordIds - wordId else cur.masteredWordIds + wordId
+                _uiState.update { it.copy(progress = cur.copy(masteredWordIds = updated)) }
             }
-            recordStudyStatDelta(wordsDelta = 1, xpDelta = 10)
             settingsStore.recordDailyActivity(1)
         }
     }
 
     fun completeReading(readingId: String) {
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.markReadingCompleted(_uiState.value.progress, readingId)
+            val cur = _uiState.value.progress
+            if (auth.currentUser != null) {
+                progressRepo.markReadingCompleted(cur, readingId)
             } else {
-                settingsStore.update { it.copy(guestXp = it.guestXp + 20L) }
+                val updated = (cur.completedReadingIds + readingId).distinct()
+                _uiState.update { it.copy(progress = cur.copy(completedReadingIds = updated, xp = cur.xp + 20L)) }
             }
-            recordStudyStatDelta(pagesDelta = 1, xpDelta = 20)
             settingsStore.recordDailyActivity(2)
         }
     }
 
     fun completeSpeaking(speakingId: String) {
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.markSpeakingCompleted(_uiState.value.progress, speakingId)
+            val cur = _uiState.value.progress
+            if (auth.currentUser != null) {
+                progressRepo.markSpeakingCompleted(cur, speakingId)
             } else {
-                settingsStore.update { it.copy(guestXp = it.guestXp + 25L) }
+                val updated = (cur.completedSpeakingIds + speakingId).distinct()
+                _uiState.update { it.copy(progress = cur.copy(completedSpeakingIds = updated, xp = cur.xp + 20L)) }
             }
-            recordStudyStatDelta(xpDelta = 25)
             settingsStore.recordDailyActivity(2)
         }
     }
 
     fun awardPracticeXp(delta: Long, activityUnits: Int = 1) {
-        val mult = remoteFeatureFlags.value.dailyBonusXpMultiplier.coerceAtLeast(1.0)
-        val total = (delta * mult).roundToLong()
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                progressRepo.awardPracticeXp(_uiState.value.progress, total)
+            val cur = _uiState.value.progress
+            if (auth.currentUser != null) {
+                progressRepo.awardPracticeXp(cur, delta)
             } else {
-                settingsStore.update { it.copy(guestXp = it.guestXp + total) }
+                _uiState.update { it.copy(progress = cur.copy(xp = cur.xp + delta)) }
             }
-            recordStudyStatDelta(xpDelta = total.toInt())
             settingsStore.recordDailyActivity(activityUnits)
         }
-    }
-
-    fun recordPageRead() {
-        viewModelScope.launch { recordStudyStatDelta(pagesDelta = 1, xpDelta = 5) }
-    }
-
-    fun recordSrsReview(item: SpacedRepetitionEntity, quality: Int) {
-        viewModelScope.launch {
-            val updated = Sm2Algorithm.scheduleNext(item, quality)
-            roomDb.srsDao().upsertReview(updated)
-            recordStudyStatDelta(wordsDelta = if (quality >= 3) 1 else 0, xpDelta = 12)
-            awardPracticeXp(12L, 1)
-        }
-    }
-
-    /**
-     * Invisible Context Review: silently saves tapped reading words into Room `srs_reviews`
-     * so upcoming Daily Immersion stories & dialogues weave them naturally without flashcards.
-     */
-    fun recordContextWordSilently(word: String, entry: DictionaryEntry? = null) {
-        val clean = word.trim().replace(Regex("^[^A-Za-z]+|[^A-Za-z'-]+$"), "")
-        if (clean.length < 2) return
-        viewModelScope.launch {
-            runCatching {
-                val lower = clean.lowercase(Locale.US)
-                val ctxId = "ctx_$lower"
-                val existing = roomDb.srsDao().getByWordId(ctxId)
-                    ?: roomDb.srsDao().getByWordId("bm_$lower")
-                if (existing == null) {
-                    val resolved = entry ?: offlineDb.lookupWord(clean)
-                    roomDb.srsDao().upsertReview(
-                        SpacedRepetitionEntity(
-                            wordId = ctxId,
-                            word = clean,
-                            phonetic = resolved?.phonetic.orEmpty(),
-                            arabicMeaning = resolved?.arabicMeaning.orEmpty(),
-                            exampleEn = resolved?.example.orEmpty(),
-                            level = _uiState.value.progress.currentLevel,
-                            domain = resolved?.category?.ifBlank { "Context" } ?: "Context",
-                            nextReviewEpochMs = System.currentTimeMillis()
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    suspend fun loadDailyImmersionSession(
-        mood: ImmersionMood,
-        seedOffset: Int = 0
-    ): ImmersionSessionContent {
-        val due = runCatching { roomDb.srsDao().getDueReviews(limit = 6) }.getOrDefault(emptyList())
-        val fallbackPool = if (due.size < 4) {
-            runCatching { roomDb.srsDao().getAllReviewsOnce().take(6) }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
-        val combinedWords = (due + fallbackPool).distinctBy { it.word.lowercase(Locale.US) }
-        val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-        val seed = settings.value.completedDialoguesCount + seedOffset
-        return ImmersionSessionGenerator.generateSession(
-            mood = mood,
-            level = level,
-            invisibleReviewWords = combinedWords,
-            geminiRepository = geminiRepo,
-            sessionSeed = seed
-        )
-    }
-
-    suspend fun sendImmersionChatTurn(
-        session: ImmersionSessionContent,
-        history: List<MicroChatMessage>,
-        userText: String,
-        turnNumber: Int
-    ): MicroChatMessage = ImmersionSessionGenerator.generateMicroChatReply(
-        session = session,
-        history = history,
-        userInput = userText,
-        turnNumber = turnNumber,
-        geminiRepository = geminiRepo
-    )
-
-    fun completeDailyImmersionSession(
-        mood: ImmersionMood,
-        targetWords: List<String>,
-        listeningMinutes: Int = 4
-    ) {
-        viewModelScope.launch(vmExceptionHandler) {
-            val nowMs = System.currentTimeMillis()
-            val allExisting = runCatching { roomDb.srsDao().getAllReviewsOnce() }.getOrDefault(emptyList())
-            targetWords.distinctBy { it.lowercase(Locale.US) }.forEach { rawWord ->
-                val clean = rawWord.trim()
-                if (clean.length >= 2) {
-                    val match = allExisting.firstOrNull { it.word.equals(clean, ignoreCase = true) }
-                    if (match != null) {
-                        roomDb.srsDao().upsertReview(Sm2Algorithm.scheduleNext(match, quality = 4, nowMs = nowMs))
-                    } else {
-                        val resolved = offlineDb.lookupWord(clean)
-                        val base = SpacedRepetitionEntity(
-                            wordId = "ctx_${clean.lowercase(Locale.US)}",
-                            word = clean,
-                            phonetic = resolved?.phonetic.orEmpty(),
-                            arabicMeaning = resolved?.arabicMeaning.orEmpty(),
-                            exampleEn = resolved?.example.orEmpty(),
-                            level = _uiState.value.progress.currentLevel,
-                            domain = resolved?.category?.ifBlank { "Context" } ?: "Context"
-                        )
-                        roomDb.srsDao().upsertReview(Sm2Algorithm.scheduleNext(base, quality = 4, nowMs = nowMs))
-                    }
-                }
-            }
-            recordStudyStatDelta(
-                wordsDelta = targetWords.size.coerceAtLeast(1),
-                listeningDelta = listeningMinutes.coerceAtLeast(1),
-                xpDelta = 0
-            )
-            settingsStore.update {
-                it.copy(
-                    completedDialoguesCount = it.completedDialoguesCount + 1,
-                    preferredImmersionMood = mood.id
-                )
-            }
-            awardPracticeXp(30L, activityUnits = listeningMinutes.coerceAtLeast(1))
-            showToast("✨ أحسنت! أتممت جلسة الانغماس اليومية (+30 XP)")
-        }
-    }
-
-    private suspend fun recordStudyStatDelta(
-        wordsDelta: Int = 0,
-        pagesDelta: Int = 0,
-        listeningDelta: Int = 0,
-        xpDelta: Int = 0
-    ) {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val prev = roomDb.aiCreationsDao().getStatsForDate(today) ?: StudyStatsEntity(dateKey = today)
-        roomDb.aiCreationsDao().upsertStudyStats(
-            prev.copy(
-                wordsMastered = prev.wordsMastered + wordsDelta,
-                pagesRead = prev.pagesRead + pagesDelta,
-                listeningMinutes = prev.listeningMinutes + listeningDelta,
-                xpEarned = prev.xpEarned + xpDelta
-            )
-        )
     }
 
     fun logMistake(category: MistakeCategory) {
@@ -893,7 +588,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     fun saveStudyNote(key: String, note: String) {
         viewModelScope.launch {
             settingsStore.saveStudyNote(key, note)
-            if (note.isNotBlank() && auth?.currentUser != null) {
+            if (note.isNotBlank()) {
                 progressRepo.saveBookmark(
                     DictionaryEntry(
                         word = "Note: ${key.take(40)}",
@@ -915,57 +610,36 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             settingsStore.updateWordBlitzHighScore(score)
             if (score > 0) {
-                awardPracticeXp((score * 2L).coerceAtMost(80L), 2)
+                progressRepo.awardPracticeXp(_uiState.value.progress, (score * 2L).coerceAtMost(80L))
+                settingsStore.recordDailyActivity(2)
             }
         }
     }
 
     fun toggleBookmark(entry: DictionaryEntry) {
         viewModelScope.launch {
-            if (auth?.currentUser != null) {
-                val existing = _uiState.value.bookmarks.firstOrNull {
-                    it.word.equals(entry.word, ignoreCase = true)
-                }
-                if (existing != null) {
-                    progressRepo.removeBookmark(existing.id)
-                } else {
-                    progressRepo.saveBookmark(entry)
-                }
+            val existing = _uiState.value.bookmarks.firstOrNull {
+                it.word.equals(entry.word, ignoreCase = true)
+            }
+            if (existing != null) {
+                progressRepo.removeBookmark(existing.id)
             } else {
-                roomDb.srsDao().upsertReview(
-                    SpacedRepetitionEntity(
-                        wordId = "bm_${entry.word.lowercase()}",
-                        word = entry.word,
-                        phonetic = entry.phonetic,
-                        arabicMeaning = entry.arabicMeaning,
-                        exampleEn = entry.example,
-                        domain = entry.category
-                    )
-                )
-                showToast("✅ تمت إضافة «${entry.word}» للمراجعة السياقية التلقائية")
+                progressRepo.saveBookmark(entry)
             }
         }
     }
 
     fun removeBookmark(bookmarkId: String) {
-        viewModelScope.launch {
-            if (auth?.currentUser != null) progressRepo.removeBookmark(bookmarkId)
-        }
+        viewModelScope.launch { progressRepo.removeBookmark(bookmarkId) }
     }
 
     fun syncNow() {
-        viewModelScope.launch(vmExceptionHandler) {
-            val uid = auth?.currentUser?.uid
-            val res = if (uid != null) progressRepo.syncNow() else Result.success(System.currentTimeMillis())
-            val curriculumRes = curriculumSyncManager.syncFromCloud()
-            if (uid != null) {
-                curriculumSyncManager.syncSrsCardsWithCloud(uid)
-                curriculumSyncManager.syncBooksWithCloud(uid)
-            }
-            if (res.isSuccess || curriculumRes.isSuccess) {
+        viewModelScope.launch {
+            val res = progressRepo.syncNow()
+            if (res.isSuccess) {
                 val ts = res.getOrDefault(System.currentTimeMillis())
-                settingsStore.update { it.copy(lastSyncTimestampMs = ts, lastCurriculumSyncMs = ts) }
-                showToast("✅ تمت المزامنة السحابية للمراجعة السياقية والكتب والمناهج")
+                settingsStore.update { it.copy(lastSyncTimestampMs = ts) }
+                showToast("✅ تمت المزامنة السحابية بنجاح")
             } else {
                 showToast("⚠️ تعذرت المزامنة — البيانات محفوظة محلياً")
             }
@@ -1029,53 +703,8 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    // --- Offline Lookup, Global Cache-First Knowledge & Fahhemni ---
+    // --- Offline Lookup & Fahhemni ---
     suspend fun lookupWordOffline(rawWord: String): DictionaryEntry? = offlineDb.lookupWord(rawWord)
-
-    suspend fun lookupGlobalWord(rawWord: String): Result<CachedWordEntity> =
-        globalKnowledgeRepo.lookupLiveWord(rawWord)
-
-    suspend fun lookupWikipediaSummary(title: String): Result<CachedWikiEntity> =
-        globalKnowledgeRepo.lookupWikipediaSummary(title)
-
-    suspend fun searchGlobalBooks(query: String): Result<List<CachedGlobalBookEntity>> =
-        globalKnowledgeRepo.searchGlobalBooks(query)
-
-    suspend fun downloadGlobalBook(item: CachedGlobalBookEntity): Result<BookEntity> {
-        val res = globalKnowledgeRepo.downloadBookToRoom(item)
-        res.onSuccess { book ->
-            showToast("📚 تم تحميل «${book.title}» إلى هاتفك للقراءة أوفلاين")
-        }.onFailure { err ->
-            showToast("⚠️ تعذر تحميل الكتاب: ${err.localizedMessage}")
-        }
-        return res
-    }
-
-    suspend fun syncMacrostratRocks(rockFilter: String = "sandstone"): Result<List<CachedGeoRockEntity>> {
-        val res = globalKnowledgeRepo.syncMacrostratRocks(rockFilter)
-        res.onSuccess { rocks ->
-            showToast("🪨 تمت مزامنة ${rocks.size} صخراً ووحدة جيولوجية من Macrostrat")
-        }.onFailure { err ->
-            showToast("⚠️ تعذر مزامنة Macrostrat: ${err.localizedMessage}")
-        }
-        return res
-    }
-
-    suspend fun resolveGeoImageUrl(title: String): String? =
-        globalKnowledgeRepo.resolveWikipediaImageUrl(title)
-
-    suspend fun searchGlobalGeology(query: String): Result<Int> {
-        val res = globalKnowledgeRepo.searchAndCacheGlobalGeology(query, translationEngine)
-        return res.map { (minerals, rocks) ->
-            val total = minerals.size + rocks.size
-            if (total > 0) {
-                showToast("🌍 تم جلب $total عينة من Macrostrat وويكيبيديا وحفظها أوفلاين")
-            }
-            total
-        }.onFailure { err ->
-            showToast("⚠️ ${err.localizedMessage ?: "تعذر البحث في القواعد الجيولوجية العالمية"}")
-        }
-    }
 
     fun openFahhemni(topic: String, contextSnippet: String = "", isGeoscience: Boolean = false) {
         val cleanTopic = topic.trim()
@@ -1382,6 +1011,14 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val rows = offlineDb.searchGeoMinerals(query, category, maxHardness, luster)
             _uiState.update { it.copy(geoMinerals = rows) }
+            // Auto-expand local Room DB when user manually searches a mineral not in offline rows
+            if (rows.isEmpty() && query.trim().length >= 4 && _uiState.value.isOnline) {
+                val expanded = DatabaseAutoExpanderWorker.expandSingleGeoQuery(getApplication(), query.trim(), "mineral")
+                if (expanded != null) {
+                    _uiState.update { it.copy(toastMessage = "🪨 تم جلب «${expanded.name}» وحفظه للأبد في قاعدة بياناتك المحلية!") }
+                    triggerBackgroundVaultBackup()
+                }
+            }
         }
     }
 
@@ -1396,6 +1033,13 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val rows = offlineDb.searchGeoRocks(query, rockType)
             _uiState.update { it.copy(geoRocks = rows) }
+            if (rows.isEmpty() && query.trim().length >= 4 && _uiState.value.isOnline) {
+                val expanded = DatabaseAutoExpanderWorker.expandSingleGeoQuery(getApplication(), query.trim(), "rock")
+                if (expanded != null) {
+                    _uiState.update { it.copy(toastMessage = "🪨 تم جلب صخر «${expanded.name}» وحفظه للأبد في قاعدة بياناتك المحلية!") }
+                    triggerBackgroundVaultBackup()
+                }
+            }
         }
     }
 
@@ -1660,223 +1304,473 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    // --- Dual Translation, Gemini Reader, Pronunciation Coach, Smart Studio & Dynamic Icon ---
-    suspend fun translateSentenceContextual(sentence: String): String {
-        return translationEngine.translateEnToAr(sentence, preferContextualAi = true)
+    // --- Cloud Curriculum & Books Sync (Firestore -> Room) ---
+    fun syncCloudCurriculumAndBooks() {
+        if (_uiState.value.cloudCurriculumSyncing) return
+        _uiState.update { it.copy(cloudCurriculumSyncing = true) }
+        viewModelScope.launch {
+            val summary = curriculumSyncManager.syncCloudCurriculumAndBooks()
+            val msg = if (summary.errorMessage != null) {
+                "تعذّر التحديث السحابي حالياً (${summary.errorMessage}) — مكتبتك المحلية تعمل بالكامل أوفلاين."
+            } else {
+                "☁️ تم التحديث السحابي: ${summary.vocabSynced} مفردة · ${summary.lessonsSynced} درس · ${summary.booksSynced} كتاب"
+            }
+            _uiState.update { it.copy(cloudCurriculumSyncing = false, toastMessage = msg) }
+        }
     }
 
-    suspend fun summarizeChapterArabic(title: String, body: String): Result<String> {
-        return geminiRepo.summarizeChapterArabic(title, body)
+    // --- Spaced Repetition (SRS) & Adaptive Micro-Lesson ---
+    fun recordSrsReview(wordId: String, quality: Int) {
+        viewModelScope.launch {
+            roomRepo.recordSrsReview(wordId, quality)
+            awardPracticeXp(if (quality >= 4) 10L else 5L, 1)
+            triggerBackgroundVaultBackup()
+        }
     }
 
-    suspend fun generateChapterQuiz(title: String, body: String): Result<ChapterQuizBundle> {
-        return geminiRepo.generateChapterQuiz(title, body)
+    fun addWordToSrs(
+        word: String,
+        arabicMeaning: String,
+        phonetic: String = "",
+        exampleEn: String = "",
+        level: String = _uiState.value.progress.currentLevel,
+        domain: String = "custom",
+        markAsHard: Boolean = false
+    ) {
+        viewModelScope.launch {
+            roomRepo.addWordToSrs(
+                word = word,
+                arabicMeaning = arabicMeaning,
+                phonetic = phonetic,
+                exampleEn = exampleEn,
+                level = level,
+                domain = domain,
+                markAsHard = markAsHard
+            )
+            _uiState.update { it.copy(toastMessage = "✅ تم حفظ «$word» في جدول مراجعة الكلمات (SRS)") }
+            triggerBackgroundVaultBackup()
+        }
     }
 
-    suspend fun requestPronunciationTip(
-        target: String,
-        spoken: String,
-        inaccurateWords: List<String>
-    ): String {
-        return geminiRepo.generatePronunciationFeedback(target, spoken, inaccurateWords)
-            .getOrElse { "حاول نطق الكلمات بوضوح وببطء أكبر مع التشديد على المقاطع الصوتية." }
-    }
-
-    fun generateErrorBasedMiniLessonNow() {
-        viewModelScope.launch(vmExceptionHandler) {
-            val topMistake = settings.value.mistakeCounts.maxByOrNull { it.value }?.key ?: "Grammar & Tenses"
+    fun generateHardWordsMicroLesson() {
+        _uiState.update { it.copy(microLessonLoading = true, microLessonError = null) }
+        viewModelScope.launch {
+            val hardWords = roomRepo.getHardWordsForMicroLesson(6).map { it.word }
             val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            showToast("جاري إعداد درس علاجي مخصص لنقطة ضعفك: $topMistake ...")
-            val res = geminiRepo.generateErrorBasedMiniLesson(topMistake, emptyList(), level)
-            res.onSuccess { entity ->
-                roomDb.aiCreationsDao().insertMiniLesson(entity)
-                showToast("✅ تم إنشاء درس علاجي جديد: ${entity.titleAr}")
-            }.onFailure {
-                showToast("تعذر توليد الدرس العلاجي: ${it.localizedMessage}")
+            val res = aiRepo.generateMicroLessonFromHardWords(hardWords, level)
+            res.onSuccess { json ->
+                _uiState.update { it.copy(microLessonLoading = false, microLessonJson = json.toString()) }
+                awardPracticeXp(20L, 2)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        microLessonLoading = false,
+                        microLessonError = err.localizedMessage ?: "تعذّر إنشاء الدرس المصغّر حالياً"
+                    )
+                }
             }
         }
     }
 
-    fun resolveEffectiveGeminiApiKey(userSavedKey: String = settings.value.geminiApiKey): String {
-        val userKey = userSavedKey.trim()
-        if (userKey.isNotBlank() && !userKey.equals("your_api_key_here", ignoreCase = true)) {
-            return userKey
-        }
-        return runCatching { BuildConfig.GEMINI_API_KEY.trim() }
-            .getOrDefault("")
-            .takeUnless { it.isBlank() || it.equals("your_api_key_here", ignoreCase = true) }
-            .orEmpty()
-    }
-
-    suspend fun saveUserGeminiApiKey(rawKey: String) {
-        val clean = rawKey.trim()
-        settingsStore.update { it.copy(geminiApiKey = clean) }
-        showToast(
-            if (clean.isNotBlank()) "✅ تم حفظ مفتاح Gemini API في الإعدادات بنجاح"
-            else "تم مسح مفتاح Gemini API المحفوظ"
-        )
-    }
-
-    suspend fun executeSmartStudioPrompt(prompt: String): Result<SmartAiResult> {
-        val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-        val effectiveKey = resolveEffectiveGeminiApiKey()
-        val res = geminiRepo.executeSmartRequest(prompt, level, effectiveKey)
-        res.onSuccess { smart ->
-            when (smart) {
-                is SmartAiResult.AppAction -> applyAppAction(smart.actionKey, smart.actionValue, smart.summaryAr)
-                is SmartAiResult.CustomFlashcards -> saveSmartCreation("CUSTOM_FLASHCARDS", prompt, smart.titleEn, smart.titleAr, smart.rawJson)
-                is SmartAiResult.InteractiveQuiz -> saveSmartCreation("INTERACTIVE_QUIZ", prompt, smart.titleEn, smart.titleAr, smart.rawJson)
-                is SmartAiResult.AudioStory -> saveSmartCreation("AUDIO_STORY", prompt, smart.titleEn, smart.titleAr, smart.rawJson)
-                is SmartAiResult.StudyPlan -> saveSmartCreation("STUDY_PLAN", prompt, smart.titleEn, smart.titleAr, smart.rawJson)
-                is SmartAiResult.RoleplayScenario -> saveSmartCreation("ROLEPLAY_SCENARIO", prompt, smart.titleEn, smart.titleAr, smart.rawJson)
+    // --- Interactive Audiobook Library (Room Books + Local Import + AI Companion) ---
+    fun importBookIntoRoom(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    bookImportProgress = BookImportProgress(
+                        isImporting = true,
+                        currentChunk = 1,
+                        totalChunks = 2,
+                        statusMessage = "جاري استيراد الكتاب وحفظه للعمل بدون إنترنت..."
+                    )
+                )
             }
-            awardPracticeXp(20L, 2)
+            val parsed = runCatching { BookRepository.parseUriDocument(getApplication(), uri) }.getOrNull()
+            if (parsed == null || parsed.chapters.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        bookImportProgress = BookImportProgress(),
+                        toastMessage = "تعذّرت قراءة ملف الكتاب. اختر ملف .txt أو .epub صالحاً."
+                    )
+                }
+                return@launch
+            }
+            val saved = roomRepo.saveBookWithChapters(
+                title = parsed.title,
+                author = "كتابي المستورد · Imported",
+                category = "مكتبتي · My Books",
+                level = _uiState.value.progress.currentLevel,
+                descriptionAr = "كتاب مستورد (${parsed.fileType.uppercase()}) محفوظ في SQLite للقراءة الصوتية المتزامنة بدون إنترنت.",
+                chapters = parsed.chapters,
+                source = "imported",
+                coverEmoji = "📚"
+            )
+            _uiState.update {
+                it.copy(
+                    bookImportProgress = BookImportProgress(),
+                    toastMessage = "✅ تم استيراد «${saved.title}» (${saved.totalChapters} فصل) إلى المكتبة الصوتية!"
+                )
+            }
+        }
+    }
+
+    suspend fun loadRoomBookChapters(bookId: String): List<BookChapterEntity> =
+        roomRepo.getBookChapters(bookId)
+
+    fun saveRoomBookProgress(bookId: String, chapterIndex: Int, sentenceIndex: Int) {
+        viewModelScope.launch {
+            roomRepo.updateBookReadingProgress(bookId, chapterIndex, sentenceIndex)
+        }
+    }
+
+    fun toggleBookPageBookmark(bookId: String, chapterIndex: Int, pageIndex: Int) {
+        viewModelScope.launch {
+            val added = settingsStore.toggleBookPageBookmark(bookId, chapterIndex, pageIndex)
+            _uiState.update {
+                it.copy(
+                    toastMessage = if (added) "🔖 تم حفظ العلامة المرجعية لصفحة ${pageIndex + 1}"
+                    else "تمت إزالة العلامة المرجعية من صفحة ${pageIndex + 1}"
+                )
+            }
+            triggerBackgroundVaultBackup()
+        }
+    }
+
+    fun deleteRoomBook(bookId: String) {
+        viewModelScope.launch {
+            roomRepo.deleteBook(bookId)
+            _uiState.update { it.copy(toastMessage = "تم حذف الكتاب من المكتبة المحلية") }
+        }
+    }
+
+    suspend fun summarizeRoomBookChapter(chapterId: String, chapterTitle: String, chapterText: String): Result<String> {
+        val res = aiRepo.summarizeBookChapterArabic(chapterTitle, chapterText)
+        res.onSuccess { summary ->
+            roomRepo.cacheChapterSummary(chapterId, summary)
         }
         return res
     }
 
-    private suspend fun saveSmartCreation(
-        type: String,
-        prompt: String,
-        titleEn: String,
-        titleAr: String,
-        rawJson: String
+    suspend fun generateRoomBookChapterQuiz(chapterTitle: String, chapterText: String): Result<List<QuizQuestion>> =
+        aiRepo.generateChapterQuiz(chapterTitle, chapterText)
+
+    // --- Hybrid Translation (Gemini / ML Kit Offline / DeepL / Google Cloud) ---
+    fun downloadOfflineTranslationPack(
+        sourceLang: TranslationLang = TranslationLang.ENGLISH,
+        targetLang: TranslationLang = TranslationLang.ARABIC
     ) {
-        roomDb.aiCreationsDao().insertAiCreation(
-            SavedAiCreationEntity(
-                id = "ai_${UUID.randomUUID().toString().take(10)}",
-                actionType = type,
-                prompt = prompt,
-                titleAr = titleAr,
-                titleEn = titleEn,
-                payloadJson = rawJson
-            )
-        )
+        viewModelScope.launch {
+            _uiState.update { it.copy(toastMessage = "⬇️ جاري تحميل حزمة الترجمة الأوفلاين (${sourceLang.labelAr} ↔ ${targetLang.labelAr})...") }
+            val r1 = translationEngineManager.mlKitOfflineEngine.downloadLanguagePack(sourceLang, targetLang, false)
+            val r2 = translationEngineManager.mlKitOfflineEngine.downloadLanguagePack(targetLang, sourceLang, false)
+            val msg = if (r1.isSuccess && r2.isSuccess) {
+                "✅ تم تحميل حزم الترجمة الأوفلاين بنجاح! تعمل الآن بدون إنترنت."
+            } else {
+                r1.exceptionOrNull()?.localizedMessage ?: r2.exceptionOrNull()?.localizedMessage ?: "تعذّر تحميل الحزمة حالياً"
+            }
+            _uiState.update { it.copy(toastMessage = msg) }
+        }
     }
 
-    private suspend fun applyAppAction(key: String, value: String, summaryAr: String) {
-        settingsStore.update { s ->
-            when (key.lowercase()) {
-                "set_dark_mode" -> s.copy(themeMode = ThemeMode.DARK)
-                "set_light_mode" -> s.copy(themeMode = ThemeMode.LIGHT)
-                "set_font_size" -> s.copy(readerFontSizeSp = (value.toIntOrNull() ?: 19).coerceIn(14, 24))
-                "set_speech_speed" -> s.copy(speechSpeed = (value.toFloatOrNull() ?: 1.0f).coerceIn(0.70f, 1.30f))
-                "toggle_silent_mode" -> s.copy(silentMode = value.equals("true", true))
-                "set_shape_theme" -> s.copy(shapeTheme = AppShapeTheme.fromId(value), fluentThemeStyleId = "")
-                "set_fluent_theme" -> {
-                    val style = FluentThemeStyle.fromKey(value)
-                    if (style != null) {
-                        val mappedIcon = LiveIconManager.syncIconWithTheme(getApplication(), style)
-                        s.copy(
-                            fluentThemeStyleId = style.name,
-                            themeMode = if (style.isDark) ThemeMode.DARK else ThemeMode.LIGHT,
-                            shapeTheme = AppShapeThemeEngine.mapToShapeTheme(style),
-                            launcherIcon = mappedIcon
+    suspend fun translateTextSmart(
+        text: String,
+        sourceLang: TranslationLang,
+        targetLang: TranslationLang,
+        engineType: TranslationEngineType = TranslationEngineType.fromId(settings.value.translationEngine)
+    ): Result<String> = translationEngineManager.translate(text, sourceLang, targetLang, engineType, settings.value)
+
+    suspend fun translateBatchSmart(
+        texts: List<String>,
+        sourceLang: TranslationLang,
+        targetLang: TranslationLang,
+        engineType: TranslationEngineType = TranslationEngineType.fromId(settings.value.translationEngine)
+    ): Result<List<String>> = translationEngineManager.translateBatch(texts, sourceLang, targetLang, engineType, settings.value)
+
+    fun saveTranslatedDocumentAsAudiobook(
+        title: String,
+        previewText: String,
+        onBookSaved: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val chapters = CurriculumRoomRepository.splitTextIntoChapters(previewText)
+            val book = roomRepo.saveBookWithChapters(
+                title = title,
+                author = "مترجم FluentPath",
+                category = "مستندات مترجمة · Translated",
+                level = _uiState.value.progress.currentLevel,
+                descriptionAr = "مستند مترجم محفوظ للقراءة الصوتية المتزامنة.",
+                chapters = chapters,
+                source = "translated",
+                coverEmoji = "📄"
+            )
+            onBookSaved(book.id)
+        }
+    }
+
+    // --- In-App AI Smart Studio & Action Engine ---
+    fun executeSmartRequest(
+        userPrompt: String,
+        onOpenBook: (String) -> Unit,
+        onOpenRoleplay: () -> Unit
+    ) {
+        val trimmed = userPrompt.trim()
+        if (trimmed.isBlank()) return
+        _uiState.update { it.copy(smartRequestLoading = true, smartRequestError = null) }
+        viewModelScope.launch {
+            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
+            val res = aiRepo.executeSmartRequest(trimmed, level)
+            res.onSuccess { json ->
+                val resultType = json.optString("resultType", "CUSTOM_FLASHCARDS")
+                val titleAr = json.optString("titleAr", "نتيجة ذكية")
+                val titleEn = json.optString("titleEn", "Smart Creation")
+                val creationId = "ai_${UUID.randomUUID().toString().take(8)}"
+
+                when (resultType) {
+                    "APP_ACTION" -> {
+                        val cmd = json.optString("appActionCommand").uppercase()
+                        applySmartAppAction(cmd)
+                    }
+
+                    "CUSTOM_FLASHCARDS" -> {
+                        val arr = json.optJSONArray("flashcards") ?: JSONArray()
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val w = o.optString("word")
+                            if (w.isNotBlank()) {
+                                roomRepo.addWordToSrs(
+                                    word = w,
+                                    arabicMeaning = o.optString("arabicMeaning"),
+                                    phonetic = o.optString("phonetic"),
+                                    exampleEn = o.optString("exampleEn"),
+                                    level = level.code,
+                                    domain = "smart_studio"
+                                )
+                            }
+                        }
+                    }
+
+                    "AUDIO_STORY" -> {
+                        val content = json.optString("storyContentEn").ifBlank { json.optString("summaryAr") }
+                        val storyLevel = json.optString("storyLevel", level.code)
+                        val chapters = CurriculumRoomRepository.splitTextIntoChapters(content)
+                        val book = roomRepo.saveBookWithChapters(
+                            title = titleEn.ifBlank { titleAr },
+                            author = "FluentPath AI Studio",
+                            category = "قصص ذكية · AI Stories",
+                            level = storyLevel,
+                            descriptionAr = json.optString("summaryAr"),
+                            chapters = chapters,
+                            source = "ai_story",
+                            coverEmoji = "🎧"
                         )
-                    } else s
+                        json.put("linkedBookId", book.id)
+                        onOpenBook(book.id)
+                    }
+
+                    "ROLEPLAY_SCENARIO" -> {
+                        val rpTitleEn = json.optString("roleplayTitleEn").ifBlank { titleEn }
+                        val rpTitleAr = json.optString("roleplayTitleAr").ifBlank { titleAr }
+                        val starter = json.optString("roleplayStarterEn").ifBlank {
+                            "Hello! Let's practice our $rpTitleEn scenario together. How would you like to begin?"
+                        }
+                        roomRepo.upsertCustomRoleplayScenario(
+                            RoleplayScenarioEntity(
+                                id = "rp_$creationId",
+                                titleEn = rpTitleEn,
+                                titleAr = rpTitleAr,
+                                category = "Smart Studio",
+                                level = level.code,
+                                systemPromptHint = trimmed,
+                                starterMessageEn = starter
+                            )
+                        )
+                        _uiState.update {
+                            it.copy(
+                                roleplayScenario = rpTitleEn,
+                                roleplayMessages = listOf(
+                                    RoleplayMessage(
+                                        id = UUID.randomUUID().toString(),
+                                        fromUser = false,
+                                        text = starter
+                                    )
+                                )
+                            )
+                        }
+                        onOpenRoleplay()
+                    }
                 }
+
+                val entity = SavedAiCreationEntity(
+                    id = creationId,
+                    creationType = resultType,
+                    prompt = trimmed,
+                    titleAr = titleAr,
+                    titleEn = titleEn,
+                    payloadJson = json.toString(),
+                    progressJson = "{}"
+                )
+                roomRepo.saveAiCreation(entity)
+                awardPracticeXp(20L, 2)
+                _uiState.update {
+                    it.copy(
+                        smartRequestLoading = false,
+                        latestSmartCreation = entity,
+                        toastMessage = "✨ $titleAr"
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        smartRequestLoading = false,
+                        smartRequestError = err.localizedMessage ?: "تعذّر تنفيذ الطلب الذكي حالياً"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applySmartAppAction(command: String) {
+        updateSettings { s ->
+            when {
+                command.contains("DARK") -> s.copy(themeMode = ThemeMode.DARK, appTheme = AppThemeOption.MIDNIGHT_OLED)
+                command.contains("LIGHT") -> s.copy(themeMode = ThemeMode.LIGHT, appTheme = AppThemeOption.SKY_BLUE)
+                command.contains("INCREASE_FONT") -> s.copy(fontSizePreset = FontSizePreset.LARGE, readerFontSizeSp = (s.readerFontSizeSp + 2).coerceAtMost(24))
+                command.contains("DECREASE_FONT") -> s.copy(fontSizePreset = FontSizePreset.SMALL, readerFontSizeSp = (s.readerFontSizeSp - 2).coerceAtLeast(14))
+                command.contains("SPEED_SLOW") -> s.copy(speechSpeed = 0.75f)
+                command.contains("SPEED_FAST") -> s.copy(speechSpeed = 1.25f)
+                command.contains("SPEED_NORMAL") -> s.copy(speechSpeed = 1.0f)
+                command.contains("ATKINSON") -> s.copy(englishFont = EnglishFontOption.ATKINSON)
+                command.contains("ENABLE_SILENT") -> s.copy(silentNoMicMode = true)
+                command.contains("DISABLE_SILENT") -> s.copy(silentNoMicMode = false)
+                command.contains("CONTINUOUS") -> s.copy(continuousListeningMode = true)
                 else -> s
             }
         }
-        showToast("✅ $summaryAr")
     }
 
-    fun saveSmartFlashcardsToSrs(cards: List<SmartFlashcard>) {
+    fun selectSavedSmartCreation(entity: SavedAiCreationEntity) {
+        _uiState.update { it.copy(latestSmartCreation = entity) }
+    }
+
+    fun toggleStudyPlanTask(creation: SavedAiCreationEntity, taskKey: String) {
         viewModelScope.launch {
-            val entities = cards.map { c ->
-                SpacedRepetitionEntity(
-                    wordId = "smart_${c.word.lowercase().replace(" ", "_")}",
-                    word = c.word,
-                    phonetic = c.phonetic,
-                    arabicMeaning = c.arabic,
-                    exampleEn = c.exampleEn,
-                    domain = "Smart Studio"
+            val obj = runCatching { JSONObject(creation.progressJson) }.getOrDefault(JSONObject())
+            val next = !obj.optBoolean(taskKey, false)
+            obj.put(taskKey, next)
+            val updatedJson = obj.toString()
+            roomRepo.updateAiCreationProgress(creation.id, updatedJson)
+            if (_uiState.value.latestSmartCreation?.id == creation.id) {
+                _uiState.update { it.copy(latestSmartCreation = creation.copy(progressJson = updatedJson)) }
+            }
+            if (next) awardPracticeXp(10L, 1)
+        }
+    }
+
+    fun deleteSavedAiCreation(id: String) {
+        viewModelScope.launch {
+            roomRepo.deleteAiCreation(id)
+            if (_uiState.value.latestSmartCreation?.id == id) {
+                _uiState.update { it.copy(latestSmartCreation = null) }
+            }
+        }
+    }
+
+    // --- Shadowing Studio (60+ Seeded Tracks + Online Expander + Mastery Vault Sync) ---
+    fun updateShadowingMastery(trackId: String, score: Int) {
+        viewModelScope.launch {
+            shadowingRepo.updateMastery(trackId, score)
+            if (score >= 70) {
+                awardPracticeXp(if (score >= 85) 15L else 8L, 1)
+            }
+            triggerBackgroundVaultBackup()
+        }
+    }
+
+    fun expandShadowingDatabaseOnline() {
+        if (_uiState.value.shadowingExpanding) return
+        _uiState.update {
+            it.copy(
+                shadowingExpanding = true,
+                toastMessage = "🌐 جاري جلب مقاطع Shadowing جديدة من Wikipedia و Gutendex وترجمتها..."
+            )
+        }
+        viewModelScope.launch {
+            val res = ShadowingDatabaseExpander.expandOnline(
+                shadowingRepo = shadowingRepo,
+                translationManager = translationEngineManager,
+                settings = settings.value,
+                maxNewTracks = 6
+            )
+            if (res.addedCount > 0) {
+                PermanentVaultStorage.backupNow(getApplication(), roomRepo, settingsStore, shadowingRepo)
+            }
+            _uiState.update {
+                it.copy(
+                    shadowingExpanding = false,
+                    toastMessage = res.message
                 )
             }
-            roomDb.srsDao().upsertAll(entities)
-            showToast("✅ تم حفظ ${entities.size} كلمة في المراجعة السياقية التلقائية")
         }
     }
 
-    fun toggleSavedPlanStep(creationId: String, nextChecklistJson: String) {
+    // --- Camera Photo OCR + Gemini AI Translation Stream ---
+    fun translateCameraImageWithAi(uri: Uri) {
+        _uiState.update { it.copy(cameraAiProcessing = true, cameraAiError = null, cameraAiResult = "") }
         viewModelScope.launch {
-            roomDb.aiCreationsDao().updateChecklistProgress(creationId, nextChecklistJson)
+            val buffer = StringBuilder()
+            cameraTranslationManager.extractAndTranslate(uri, getApplication()).collect { event ->
+                when (event) {
+                    is CameraAiStreamEvent.Chunk -> {
+                        buffer.append(event.text)
+                        _uiState.update { it.copy(cameraAiResult = buffer.toString()) }
+                    }
+                    is CameraAiStreamEvent.Error -> {
+                        _uiState.update { it.copy(cameraAiProcessing = false, cameraAiError = event.message) }
+                    }
+                    CameraAiStreamEvent.Completed -> {
+                        _uiState.update { it.copy(cameraAiProcessing = false) }
+                    }
+                    else -> {}
+                }
+            }
         }
     }
 
-    fun deleteSavedAiCreation(creationId: String) {
+    // --- Permanent Phone Vault (Documents/FluentPath_Vault) & Database Auto-Expander ---
+    private fun triggerBackgroundVaultBackup() {
         viewModelScope.launch {
-            roomDb.aiCreationsDao().deleteAiCreation(creationId)
+            PermanentVaultStorage.backupNow(getApplication(), roomRepo, settingsStore, shadowingRepo)
         }
     }
 
-    fun selectFluentThemeStyle(style: FluentThemeStyle, syncLiveIcon: Boolean = true) {
+    fun backupToPermanentVaultNow() {
+        _uiState.update { it.copy(vaultBusy = true) }
         viewModelScope.launch {
-            val targetIcon = if (syncLiveIcon) {
-                LiveIconManager.syncIconWithTheme(getApplication(), style)
-            } else null
-            settingsStore.update { s ->
-                s.copy(
-                    fluentThemeStyleId = style.name,
-                    themeMode = if (style.isDark) ThemeMode.DARK else ThemeMode.LIGHT,
-                    shapeTheme = AppShapeThemeEngine.mapToShapeTheme(style),
-                    launcherIcon = targetIcon ?: s.launcherIcon
+            val res = PermanentVaultStorage.backupNow(getApplication(), roomRepo, settingsStore, shadowingRepo)
+            _uiState.update { it.copy(vaultBusy = false, toastMessage = res.message) }
+        }
+    }
+
+    fun restoreFromPermanentVaultNow() {
+        _uiState.update { it.copy(vaultBusy = true) }
+        viewModelScope.launch {
+            val res = PermanentVaultStorage.restoreNow(getApplication(), roomRepo, settingsStore, shadowingRepo)
+            _uiState.update { it.copy(vaultBusy = false, toastMessage = res.message) }
+        }
+    }
+
+    fun expandDatabaseOnlineNow() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(vaultBusy = true, toastMessage = "🌐 جاري توسيع المعادن والكتب من Wikipedia و Macrostrat و Gutendex...") }
+            WorkScheduler.triggerDatabaseExpandNow(getApplication())
+            val addedGeo = DatabaseAutoExpanderWorker.expandGeoscienceCatalog(roomRepo, batchLimit = 3)
+            val addedBooks = DatabaseAutoExpanderWorker.expandMysteryBooksCatalog(roomRepo, limit = 2)
+            PermanentVaultStorage.backupNow(getApplication(), roomRepo, settingsStore, shadowingRepo)
+            _uiState.update {
+                it.copy(
+                    vaultBusy = false,
+                    toastMessage = "✅ تم توسيع قاعدة البيانات: +$addedGeo معادن/صخور و +$addedBooks كتب جديدة (وحُفظت بالخزينة الدائمة)"
                 )
-            }
-            if (syncLiveIcon) {
-                runCatching {
-                    Toast.makeText(getApplication(), LiveIconManager.LIVE_ICON_TOAST_AR, Toast.LENGTH_SHORT).show()
-                }
-                showToast(LiveIconManager.LIVE_ICON_TOAST_AR)
-            }
-        }
-    }
-
-    fun selectLauncherIcon(option: LauncherIconOption) {
-        viewModelScope.launch {
-            settingsStore.update { it.copy(launcherIcon = option) }
-            LiveIconManager.applyLauncherIcon(getApplication(), option)
-            runCatching {
-                Toast.makeText(getApplication(), LiveIconManager.LIVE_ICON_TOAST_AR, Toast.LENGTH_SHORT).show()
-            }
-            showToast(LiveIconManager.LIVE_ICON_TOAST_AR)
-        }
-    }
-
-    fun reviewLocalVocabulary(vocabId: String, quality: Int) {
-        viewModelScope.launch(vmExceptionHandler) {
-            localCurriculumRepo.recordSm2Review(vocabId, quality)
-            awardPracticeXp(if (quality >= 3) 12L else 5L, activityUnits = 1)
-            if (quality >= 4) {
-                recordStudyStatDelta(wordsDelta = 1)
-            }
-        }
-    }
-
-    fun toggleLocalVocabBookmark(vocabId: String, bookmarked: Boolean) {
-        viewModelScope.launch(vmExceptionHandler) {
-            localCurriculumRepo.toggleBookmark(vocabId, bookmarked)
-        }
-    }
-
-    fun completeLocalGrammarLesson(lessonId: String) {
-        viewModelScope.launch(vmExceptionHandler) {
-            localCurriculumRepo.setLessonCompleted(lessonId, true)
-            awardPracticeXp(25L)
-        }
-    }
-
-    fun syncLocalCurriculumDelta() {
-        viewModelScope.launch(vmExceptionHandler) {
-            val res = localCurriculumRepo.syncDeltaFromFirestore()
-            res.onSuccess { report ->
-                if (report.totalInserted > 0) {
-                    showToast("✅ تمت إضافة ${report.totalInserted} عنصر جديد دون مسح تقدمك")
-                } else {
-                    showToast("المنهج المحلي محدّث بالفعل (v${report.appliedVersion})")
-                }
-            }.onFailure {
-                showToast("تعذر التحقق من التحديثات السحابية حالياً")
             }
         }
     }
@@ -1891,8 +1785,10 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     override fun onCleared() {
+        audioSpeechManager.stop()
         ttsController.shutdown()
-        translationEngine.close()
+        translationEngineManager.close()
+        cameraTranslationManager.close()
         userDataJobs.forEach { it.cancel() }
         connectivityCallback?.let { cb ->
             val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

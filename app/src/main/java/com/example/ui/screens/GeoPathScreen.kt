@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -32,9 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,7 +39,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,7 +62,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BookRepository
@@ -78,15 +72,13 @@ import com.example.data.GeoMineralRow
 import com.example.data.GeoRockRow
 import com.example.data.GeoTermRow
 import com.example.data.SpeechAccent
-import com.example.data.room.CachedGeoMineralEntity
-import com.example.data.room.CachedGeoRockEntity
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.EnglishLtrBlock
 import com.example.ui.components.EnglishText
 import com.example.ui.components.FahhemniChipButton
-import com.example.ui.components.GeoSpecimenImage
 import com.example.ui.components.GeophysicsSurveyVisualizerCard
+import com.example.ui.components.MineralCrystalIcon
 import com.example.ui.components.OfflineArabicBanner
 import com.example.ui.components.StructuralGeologyDiagramCard
 import com.example.ui.theme.PhoneticTextStyle
@@ -114,12 +106,7 @@ fun GeoPathScreen(
     onAskFollowUp: (String) -> Unit,
     onSpeak: (String, SpeechAccent?) -> Unit,
     onOpenFahhemni: (String, String) -> Unit,
-    onAwardGeoXp: (Long) -> Unit,
-    cachedGeoRocks: List<CachedGeoRockEntity> = emptyList(),
-    onSyncMacrostratRocks: suspend (String) -> Result<List<CachedGeoRockEntity>> = { Result.success(emptyList()) },
-    cachedGeoMinerals: List<CachedGeoMineralEntity> = emptyList(),
-    onResolveGeoImageUrl: (suspend (String) -> String?)? = null,
-    onSearchGlobalGeology: suspend (String) -> Result<Int> = { Result.success(0) }
+    onAwardGeoXp: (Long) -> Unit
 ) {
     BackHandler { onBack() }
     var activeTab by remember { mutableIntStateOf(0) }
@@ -177,13 +164,8 @@ fun GeoPathScreen(
             0 -> GeoAtlasLabTab(
                 minerals = minerals,
                 rocks = rocks,
-                cachedGeoRocks = cachedGeoRocks,
-                cachedGeoMinerals = cachedGeoMinerals,
                 onFilterMinerals = onFilterMinerals,
                 onFilterRocks = onFilterRocks,
-                onSyncMacrostratRocks = onSyncMacrostratRocks,
-                onResolveGeoImageUrl = onResolveGeoImageUrl,
-                onSearchGlobalGeology = onSearchGlobalGeology,
                 onSpeak = onSpeak,
                 onOpenFahhemni = onOpenFahhemni,
                 onAwardGeoXp = onAwardGeoXp
@@ -225,89 +207,31 @@ fun GeoPathScreen(
 private fun GeoAtlasLabTab(
     minerals: List<GeoMineralRow>,
     rocks: List<GeoRockRow>,
-    cachedGeoRocks: List<CachedGeoRockEntity>,
-    cachedGeoMinerals: List<CachedGeoMineralEntity>,
     onFilterMinerals: (String, String?, Double, String?) -> Unit,
     onFilterRocks: (String, String?) -> Unit,
-    onSyncMacrostratRocks: suspend (String) -> Result<List<CachedGeoRockEntity>>,
-    onResolveGeoImageUrl: (suspend (String) -> String?)?,
-    onSearchGlobalGeology: suspend (String) -> Result<Int>,
     onSpeak: (String, SpeechAccent?) -> Unit,
     onOpenFahhemni: (String, String) -> Unit,
     onAwardGeoXp: (Long) -> Unit
 ) {
-    val scope = rememberCoroutineScope()
     var subMode by remember { mutableIntStateOf(0) } // 0=Minerals, 1=Rocks, 2=Diagrams, 3=Visual Quiz
     var query by remember { mutableStateOf("") }
-    var rockQuery by remember { mutableStateOf("") }
     var maxHardness by remember { mutableDoubleStateOf(10.0) }
     var selectedCategory by remember { mutableStateOf("All") }
     var selectedRockType by remember { mutableStateOf("All") }
-    var macrostratSyncing by remember { mutableStateOf(false) }
-    var macrostratStatus by remember { mutableStateOf<String?>(null) }
-    var globalGeoSearching by remember { mutableStateOf(false) }
-    var globalGeoStatus by remember { mutableStateOf<String?>(null) }
 
     // Visual Quiz state
     var quizIndex by remember { mutableIntStateOf(0) }
     var quizAnswered by remember { mutableStateOf<Int?>(null) }
 
-    fun triggerGlobalSearch(term: String) {
-        val clean = term.trim()
-        if (clean.length < 2 || globalGeoSearching) return
-        globalGeoSearching = true
-        globalGeoStatus = null
-        scope.launch {
-            onSearchGlobalGeology(clean)
-                .onSuccess { count ->
-                    globalGeoStatus = if (count > 0) {
-                        "🌍 تم جلب $count عينة لـ «$clean» من Macrostrat وويكيبيديا وحفظها أوفلاين"
-                    } else {
-                        "تم البحث عن «$clean» في القواعد العالمية"
-                    }
-                }
-                .onFailure { err ->
-                    globalGeoStatus = err.localizedMessage ?: "تعذر البحث في Macrostrat وويكيبيديا"
-                }
-            globalGeoSearching = false
-        }
-    }
-
-    val filteredGlobalMinerals = remember(cachedGeoMinerals, query) {
-        val q = query.trim()
-        if (q.isBlank()) cachedGeoMinerals
-        else cachedGeoMinerals.filter {
-            it.nameEn.contains(q, ignoreCase = true) ||
-                it.nameAr.contains(q, ignoreCase = true) ||
-                it.formula.contains(q, ignoreCase = true) ||
-                it.category.contains(q, ignoreCase = true)
-        }
-    }
-
-    val filteredGlobalRocks = remember(cachedGeoRocks, rockQuery) {
-        val q = rockQuery.trim()
-        if (q.isBlank()) cachedGeoRocks
-        else cachedGeoRocks.filter {
-            it.name.contains(q, ignoreCase = true) ||
-                it.lithology.contains(q, ignoreCase = true) ||
-                it.description.contains(q, ignoreCase = true)
-        }
-    }
-
     Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                stringResource(R.string.geo_minerals_title) + " (${minerals.size + cachedGeoMinerals.size})",
-                stringResource(R.string.geo_rocks_title) + " (${rocks.size + cachedGeoRocks.size})",
+                stringResource(R.string.geo_minerals_title) + " (${minerals.size})",
+                stringResource(R.string.geo_rocks_title) + " (${rocks.size})",
                 stringResource(R.string.geo_structures_title),
                 stringResource(R.string.geo_visual_quiz_title)
             ).forEachIndexed { idx, lbl ->
-                FilterChip(
-                    selected = subMode == idx,
-                    onClick = { subMode = idx },
-                    label = { Text(lbl) },
-                    modifier = Modifier.testTag("geo_submode_$idx")
-                )
+                FilterChip(selected = subMode == idx, onClick = { subMode = idx }, label = { Text(lbl) })
             }
         }
 
@@ -319,54 +243,11 @@ private fun GeoAtlasLabTab(
                         query = it
                         onFilterMinerals(it, selectedCategory, maxHardness, null)
                     },
-                    placeholder = { Text("Search Quartz, Malachite, Fluorite, كوارتز…") },
+                    placeholder = { Text("Search Quartz, Pyrite, SiO2, كوارتز…") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.trim().length >= 2) {
-                            IconButton(
-                                onClick = { triggerGlobalSearch(query) },
-                                modifier = Modifier.testTag("geo_mineral_search_submit_btn")
-                            ) {
-                                Icon(Icons.Rounded.Public, contentDescription = "Global search")
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { triggerGlobalSearch(query) }),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("geo_mineral_search_input")
+                    modifier = Modifier.fillMaxWidth()
                 )
-
-                FilledTonalButton(
-                    onClick = { triggerGlobalSearch(query.ifBlank { "Malachite" }) },
-                    enabled = !globalGeoSearching,
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("geo_global_search_btn")
-                ) {
-                    if (globalGeoSearching) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (query.trim().length >= 2) {
-                            "بحث عالمي عن «${query.trim()}» (Macrostrat & Wikipedia)"
-                        } else {
-                            "بحث عالمي في المعادن والصخور (Macrostrat & Wikipedia)"
-                        },
-                        maxLines = 1
-                    )
-                }
-
-                globalGeoStatus?.let { status ->
-                    Text(
-                        text = status,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("geo_global_search_status")
-                    )
-                }
-
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("All", "Silicate", "Sulfide", "Oxide", "Carbonate", "Halide", "Sulfate", "Native").forEach { cat ->
                         FilterChip(
@@ -390,110 +271,16 @@ private fun GeoAtlasLabTab(
                     steps = 8
                 )
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                    if (minerals.isEmpty() && filteredGlobalMinerals.isEmpty() && query.trim().length >= 2) {
-                        item {
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "لم يُعثر على «${query.trim()}» في القائمة المحلية، يمكنك جلبه بالصورة والبيانات من القواعد العالمية:",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Button(
-                                        onClick = { triggerGlobalSearch(query) },
-                                        enabled = !globalGeoSearching,
-                                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                                    ) {
-                                        Text("🌍 جلب «${query.trim()}» من Macrostrat وويكيبيديا")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (filteredGlobalMinerals.isNotEmpty()) {
-                        item {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "🌍 معادن عالمية محفوظة أوفلاين (${filteredGlobalMinerals.size})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        items(filteredGlobalMinerals, key = { "global_m_${it.nameEn}" }) { gm ->
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                modifier = Modifier.fillMaxWidth().testTag("global_mineral_${gm.nameEn}")
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        GeoSpecimenImage(
-                                            titleEn = gm.nameEn,
-                                            preloadedImageUrl = gm.imageUrl,
-                                            onResolveImageUrl = onResolveGeoImageUrl,
-                                            modifier = Modifier.size(78.dp),
-                                            cornerRadius = 12.dp
-                                        )
-                                        EnglishLtrBlock(modifier = Modifier.weight(1f)) {
-                                            Column {
-                                                val titleLine = if (gm.formula.isNotBlank()) "${gm.nameEn} (${gm.formula})" else gm.nameEn
-                                                EnglishText(
-                                                    text = titleLine,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                val meta = listOfNotNull(
-                                                    gm.mohsHardness.takeIf { it > 0.0 }?.let { "Mohs $it" },
-                                                    gm.crystalSystem.takeIf { it.isNotBlank() },
-                                                    gm.category.takeIf { it.isNotBlank() },
-                                                    gm.source.takeIf { it.isNotBlank() }
-                                                ).joinToString(" · ")
-                                                if (meta.isNotBlank()) {
-                                                    Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                                }
-                                            }
-                                        }
-                                        AudioSpeakButton(speaking = false, onClick = { onSpeak(gm.nameEn, null) })
-                                    }
-                                    val arDesc = gm.descriptionAr.ifBlank { gm.nameAr }
-                                    if (arDesc.isNotBlank()) {
-                                        ArabicTextBlock(text = arDesc)
-                                    }
-                                    if (gm.descriptionEn.isNotBlank()) {
-                                        EnglishText(text = gm.descriptionEn, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    FahhemniChipButton(onClick = { onOpenFahhemni(gm.nameEn, "${gm.formula} - ${gm.descriptionEn}") })
-                                }
-                            }
-                        }
-                    }
-
                     items(minerals, key = { it.id }) { m ->
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth().testTag("geo_mineral_card_${m.id}")
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    GeoSpecimenImage(
-                                        titleEn = m.nameEn,
-                                        onResolveImageUrl = onResolveGeoImageUrl,
-                                        modifier = Modifier.size(78.dp).testTag("geo_mineral_image_${m.id}"),
-                                        cornerRadius = 12.dp
-                                    )
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MineralCrystalIcon(svgIconType = m.svgIconType)
                                     EnglishLtrBlock(modifier = Modifier.weight(1f)) {
                                         Column {
                                             EnglishText(
@@ -521,103 +308,17 @@ private fun GeoAtlasLabTab(
                 }
             }
             1 -> {
-                OutlinedTextField(
-                    value = rockQuery,
-                    onValueChange = {
-                        rockQuery = it
-                        onFilterRocks(it, selectedRockType)
-                    },
-                    placeholder = { Text("Search Basalt, Kimberlite, Granite, بازلت…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (rockQuery.trim().length >= 2) {
-                            IconButton(
-                                onClick = { triggerGlobalSearch(rockQuery) },
-                                modifier = Modifier.testTag("geo_rock_search_submit_btn")
-                            ) {
-                                Icon(Icons.Rounded.Public, contentDescription = "Global search")
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { triggerGlobalSearch(rockQuery) }),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("geo_rock_search_input")
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Igneous", "Sedimentary", "Metamorphic").forEach { rt ->
                         FilterChip(
                             selected = selectedRockType == rt,
                             onClick = {
                                 selectedRockType = rt
-                                onFilterRocks(rockQuery, rt)
+                                onFilterRocks("", rt)
                             },
                             label = { Text(rt) }
                         )
                     }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
-                        onClick = {
-                            if (!macrostratSyncing) {
-                                macrostratSyncing = true
-                                macrostratStatus = null
-                                val filter = when (selectedRockType) {
-                                    "Igneous" -> "granite"
-                                    "Metamorphic" -> "schist"
-                                    else -> "sandstone"
-                                }
-                                scope.launch {
-                                    onSyncMacrostratRocks(filter)
-                                        .onSuccess { synced ->
-                                            macrostratStatus = "✅ تمت مزامنة ${synced.size} صخراً وطبقات من Macrostrat وحُفظت أوفلاين"
-                                        }
-                                        .onFailure { err ->
-                                            macrostratStatus = err.localizedMessage ?: "تعذرت المزامنة مع Macrostrat"
-                                        }
-                                    macrostratSyncing = false
-                                }
-                            }
-                        },
-                        enabled = !macrostratSyncing,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("sync_macrostrat_btn")
-                    ) {
-                        if (macrostratSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text("مزامنة Macrostrat", maxLines = 1)
-                    }
-
-                    FilledTonalButton(
-                        onClick = { triggerGlobalSearch(rockQuery.ifBlank { selectedRockType.takeIf { it != "All" } ?: "Basalt" }) },
-                        enabled = !globalGeoSearching,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("geo_rock_global_search_btn")
-                    ) {
-                        if (globalGeoSearching) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text("بحث عالمي", maxLines = 1)
-                    }
-                }
-                macrostratStatus?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                globalGeoStatus?.let { status ->
-                    Text(
-                        text = status,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                     items(rocks, key = { it.id }) { rock ->
@@ -627,14 +328,8 @@ private fun GeoAtlasLabTab(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    GeoSpecimenImage(
-                                        titleEn = rock.nameEn,
-                                        onResolveImageUrl = onResolveGeoImageUrl,
-                                        modifier = Modifier.size(72.dp).testTag("geo_rock_image_${rock.id}"),
-                                        cornerRadius = 12.dp
-                                    )
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     EnglishLtrBlock(modifier = Modifier.weight(1f)) {
                                         Column {
                                             EnglishText(text = rock.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -645,57 +340,6 @@ private fun GeoAtlasLabTab(
                                 }
                                 ArabicTextBlock(text = "${rock.nameAr} — ${rock.environmentAr}")
                                 EnglishText(text = "Minerals: ${rock.mineralComposition}", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-
-                    if (filteredGlobalRocks.isNotEmpty()) {
-                        item {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "🌍 بيانات الصخور والطبقات من Macrostrat وويكيبيديا (${filteredGlobalRocks.size})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        items(filteredGlobalRocks, key = { "macro_${it.name}" }) { macroRock ->
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                modifier = Modifier.fillMaxWidth().testTag("macrostrat_rock_${macroRock.name}")
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        GeoSpecimenImage(
-                                            titleEn = macroRock.name,
-                                            preloadedImageUrl = macroRock.imageUrl,
-                                            onResolveImageUrl = onResolveGeoImageUrl,
-                                            modifier = Modifier.size(72.dp),
-                                            cornerRadius = 12.dp
-                                        )
-                                        EnglishLtrBlock(modifier = Modifier.weight(1f)) {
-                                            Column {
-                                                EnglishText(text = macroRock.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                                val meta = listOf(macroRock.lithology, macroRock.age).filter { it.isNotBlank() }.joinToString(" · ")
-                                                if (meta.isNotBlank()) {
-                                                    Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                                }
-                                            }
-                                        }
-                                        AudioSpeakButton(speaking = false, onClick = { onSpeak(macroRock.name, null) })
-                                    }
-                                    if (macroRock.description.isNotBlank()) {
-                                        EnglishText(text = macroRock.description, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    FahhemniChipButton(onClick = { onOpenFahhemni(macroRock.name, "${macroRock.lithology} - ${macroRock.age} - ${macroRock.description}") })
-                                }
                             }
                         }
                     }
@@ -719,62 +363,51 @@ private fun GeoAtlasLabTab(
                     val distractors = remember(currentMineral.id) {
                         (minerals.filter { it.id != currentMineral.id }.shuffled().take(2) + currentMineral).shuffled()
                     }
-                    Column(
-                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GeoSpecimenImage(
-                                    titleEn = currentMineral.nameEn,
-                                    onResolveImageUrl = onResolveGeoImageUrl,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(190.dp)
-                                        .testTag("geo_quiz_mineral_image"),
-                                    cornerRadius = 14.dp
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                MineralCrystalIcon(svgIconType = currentMineral.svgIconType, modifier = Modifier.size(64.dp))
+                                Column {
                                     Text("Identify This Mineral (+15 Geo-XP)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     EnglishText("Formula: ${currentMineral.formula} · Mohs ${currentMineral.mohsHardness}", style = MaterialTheme.typography.bodyMedium)
                                     EnglishText("Luster: ${currentMineral.luster} · Streak: ${currentMineral.streak}", style = MaterialTheme.typography.bodySmall)
                                 }
-                                ArabicTextBlock(text = currentMineral.diagnosticAr)
-                                distractors.forEachIndexed { idx, opt ->
-                                    val isCorrect = opt.id == currentMineral.id
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (quizAnswered == null) {
-                                                quizAnswered = idx
-                                                if (isCorrect) onAwardGeoXp(15L)
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                                    ) {
-                                        val prefix = when {
-                                            quizAnswered == null -> ""
-                                            isCorrect -> "✅ "
-                                            quizAnswered == idx -> "❌ "
-                                            else -> ""
+                            }
+                            ArabicTextBlock(text = currentMineral.diagnosticAr)
+                            distractors.forEachIndexed { idx, opt ->
+                                val isCorrect = opt.id == currentMineral.id
+                                OutlinedButton(
+                                    onClick = {
+                                        if (quizAnswered == null) {
+                                            quizAnswered = idx
+                                            if (isCorrect) onAwardGeoXp(15L)
                                         }
-                                        Text("$prefix${opt.nameEn} (${opt.nameAr})")
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    val prefix = when {
+                                        quizAnswered == null -> ""
+                                        isCorrect -> "✅ "
+                                        quizAnswered == idx -> "❌ "
+                                        else -> ""
                                     }
+                                    Text("$prefix${opt.nameEn} (${opt.nameAr})")
                                 }
-                                if (quizAnswered != null) {
-                                    Button(
-                                        onClick = {
-                                            quizIndex++
-                                            quizAnswered = null
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                                    ) {
-                                        Text(stringResource(R.string.next))
-                                    }
+                            }
+                            if (quizAnswered != null) {
+                                Button(
+                                    onClick = {
+                                        quizIndex++
+                                        quizAnswered = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Text(stringResource(R.string.next))
                                 }
                             }
                         }

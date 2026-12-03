@@ -1,12 +1,8 @@
 package com.example
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
@@ -21,13 +17,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
@@ -59,94 +53,68 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.SoundHapticsManager
-import com.example.audio.VoiceRecognizerController
 import com.example.data.AppLanguageOption
 import com.example.data.CefrLevel
 import com.example.data.CustomAiFeatureRow
-import com.example.data.ImmersionMood
 import com.example.data.SpeechAccent
-import com.example.data.ThemeMode
-import com.example.data.room.SpacedRepetitionEntity
-import com.example.firebase.attemptAutoSignIn
+import com.example.data.room.BookEntity
+import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
-import com.example.firebase.onGoogleSignInClicked
-import com.example.firebase.safeAuthStateFlow
-import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutUser
-import com.example.ui.components.AppUpdateDialog
+import com.example.translation.TranslationEngineType
 import com.example.ui.components.FahhemniBottomSheet
 import com.example.ui.screens.AiFeatureStudioScreen
 import com.example.ui.screens.AiStudioScreen
-import com.example.ui.screens.AiTutorScreen
+import com.example.ui.screens.AudiobookReaderScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BookReaderScreen
-import com.example.ui.screens.CodeAssistantScreen
-import com.example.ui.screens.WelcomeScreen
 import com.example.ui.screens.CameraTranslatorScreen
-import com.example.ui.screens.CloudAdminScreen
 import com.example.ui.screens.CustomAiFeatureRunnerScreen
-import com.example.ui.screens.DailyImmersionScreen
 import com.example.ui.screens.DocumentTranslatorScreen
 import com.example.ui.screens.GeoPathScreen
-import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.LibraryToolsScreen
-import com.example.ui.screens.MineralsScreen
-import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.OpenBookTarget
 import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.ShadowingStudioScreen
 import com.example.ui.screens.SmartRequestScreen
-import com.example.ui.screens.SpecialtyPacksScreen
-import com.example.ui.screens.ThemeAndIconStudioScreen
-import com.example.ui.theme.AppShapeThemeEngine
-import com.example.ui.theme.AppThemedBackground
-import com.example.ui.theme.FluentFontChoice
+import com.example.ui.screens.SrsReviewScreen
+import com.example.ui.theme.AppShapeTheme
 import com.example.ui.theme.FluentPathTheme
-import com.example.ui.theme.FluentThemeStyle
+import com.example.ui.theme.LiveThemeBackground
 import com.example.ui.theme.LocalFluentTypographyConfig
-import com.example.util.ErrorBoundary
-import com.example.util.GlobalErrorHandler
+import com.example.util.ExternalLinksHelper
 import com.example.viewmodel.FluentPathViewModel
 import com.example.workers.WorkScheduler
-import com.google.firebase.FirebaseApp
-import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1: Initialize Firebase safely inside runCatching before App Check, Compose UI, or ViewModels.
-        runCatching {
-            if (FirebaseApp.getApps(this).isEmpty()) {
-                FirebaseApp.initializeApp(this)
-            }
-        }
+        // STEP 1: Configure App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase operations.
         configureAppCheck(this, intent)
 
         enableEdgeToEdge()
 
         val initialFahhemniQuery = intent?.getStringExtra(ProcessTextLookupActivity.EXTRA_FAHHEMNI_QUERY)
-        val initialNavTarget = intent?.getStringExtra("EXTRA_NAV_TARGET")
 
         setContent {
             val vm: FluentPathViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
-            val recoverableError by GlobalErrorHandler.lastRecoverableError.collectAsStateWithLifecycle()
 
             LaunchedEffect(settings.wifiOnlySync) {
                 WorkScheduler.schedulePlaylistSync(applicationContext, settings.wifiOnlySync)
-                WorkScheduler.scheduleDueSrsReminder(applicationContext)
+                WorkScheduler.scheduleDatabaseAutoExpander(applicationContext)
             }
 
             FluentPathTheme(settings = settings) {
@@ -154,20 +122,12 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    ErrorBoundary(
-                        errorMessage = recoverableError,
-                        onRetry = { GlobalErrorHandler.clearError() }
-                    ) {
-                        AppThemedBackground(
-                            shapeTheme = settings.shapeTheme,
-                            fluentStyle = FluentThemeStyle.fromKey(settings.fluentThemeStyleId)
-                        ) {
-                            FluentPathAppRoot(
-                                viewModel = vm,
-                                initialFahhemniQuery = initialFahhemniQuery,
-                                initialNavTarget = initialNavTarget
-                            )
-                        }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LiveThemeBackground(shapeTheme = AppShapeTheme.fromId(settings.shapeTheme))
+                        FluentPathAppRoot(
+                            viewModel = vm,
+                            initialFahhemniQuery = initialFahhemniQuery
+                        )
                     }
                 }
             }
@@ -181,157 +141,69 @@ private enum class AppTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("home", R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
     LEARN("learn", R.string.nav_learn, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
     PRACTICE("practice", R.string.nav_practice, Icons.Rounded.Explore, Icons.Outlined.Explore),
     AI_STUDIO("ai_studio", R.string.nav_ai_studio, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
     LIBRARY("library", R.string.nav_bookmarks, Icons.Rounded.LocalLibrary, Icons.Outlined.LocalLibrary),
-    PROFILE("profile", R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.Person),
-    CODE_ASSISTANT("code_assistant", R.string.code_assistant, Icons.Rounded.Code, Icons.Outlined.Code)
+    PROFILE("profile", R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.Person)
 }
 
 private sealed interface ActiveOverlay {
     data object None : ActiveOverlay
     data object Settings : ActiveOverlay
-    data object AiTutor : ActiveOverlay
-    data object Minerals : ActiveOverlay
     data object GeoPath : ActiveOverlay
     data object FeatureStudio : ActiveOverlay
-    data object ThemeStudio : ActiveOverlay
     data object SmartRequest : ActiveOverlay
     data object CameraTranslator : ActiveOverlay
     data object DocumentTranslator : ActiveOverlay
-    data object SpecialtyPacks : ActiveOverlay
-    data object CloudAdmin : ActiveOverlay
-    data class DailyImmersion(val mood: ImmersionMood) : ActiveOverlay
+    data object SrsReview : ActiveOverlay
+    data object ShadowingStudio : ActiveOverlay
     data class FeatureRunner(val feature: CustomAiFeatureRow) : ActiveOverlay
     data class BookReader(val target: OpenBookTarget) : ActiveOverlay
+    data class RoomAudiobook(val bookId: String) : ActiveOverlay
 }
 
 @Composable
 private fun FluentPathAppRoot(
     viewModel: FluentPathViewModel,
-    initialFahhemniQuery: String?,
-    initialNavTarget: String?
+    initialFahhemniQuery: String?
 ) {
-    val initialAuthUser = remember { runCatching { safeFirebaseAuth()?.currentUser }.getOrNull() }
-    val currentUser by remember { safeAuthStateFlow() }
-        .collectAsStateWithLifecycle(initialValue = initialAuthUser)
+    val auth = Firebase.auth
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val dueSrsCount by viewModel.dueSrsCount.collectAsStateWithLifecycle()
-    val miniLessons by viewModel.miniLessons.collectAsStateWithLifecycle()
-    val savedAiCreations by viewModel.savedAiCreations.collectAsStateWithLifecycle()
-    val recentStats by viewModel.recentStudyStats.collectAsStateWithLifecycle()
-    val todayDateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val todayListeningMinutes = remember(recentStats, todayDateKey) {
-        recentStats.firstOrNull { it.dateKey == todayDateKey }?.listeningMinutes ?: 0
-    }
-    val remoteFlags by viewModel.remoteFeatureFlags.collectAsStateWithLifecycle()
-    val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
-    val cachedGeoRocks by viewModel.cachedGeoRocks.collectAsStateWithLifecycle()
-    val roomBooks by viewModel.roomBooks.collectAsStateWithLifecycle()
-    val cachedGlobalCatalog by viewModel.cachedGlobalCatalog.collectAsStateWithLifecycle()
     val isArUi = LocalFluentTypographyConfig.current.isArabicUi
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val soundHaptics = remember { SoundHapticsManager() }
-    val smartVoiceRecognizer = remember { VoiceRecognizerController(context) }
-    DisposableEffect(Unit) {
-        onDispose {
-            soundHaptics.release()
-            smartVoiceRecognizer.stopListening()
-        }
-    }
+    DisposableEffect(Unit) { onDispose { soundHaptics.release() } }
 
     LaunchedEffect(currentUser?.uid) {
         val u = currentUser
         if (u != null) viewModel.onAuthenticatedUser(u)
     }
 
-    LaunchedEffect(initialFahhemniQuery, currentUser?.uid, settings.isGuestMode) {
-        if (!initialFahhemniQuery.isNullOrBlank() && (currentUser != null || settings.isGuestMode)) {
+    LaunchedEffect(initialFahhemniQuery, currentUser?.uid, settings.guestMode) {
+        if (!initialFahhemniQuery.isNullOrBlank() && (currentUser != null || settings.guestMode)) {
             viewModel.openFahhemni(initialFahhemniQuery)
         }
     }
 
     val user = currentUser
-    if (user == null && !settings.isGuestMode) {
-        var autoChecking by remember { mutableStateOf(true) }
-        LaunchedEffect(Unit) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = {
-                    autoChecking = false
-                    viewModel.setAuthLoading(false)
-                },
-                onUnauthenticated = {
-                    autoChecking = false
-                },
-                scope = scope
-            )
-        }
-        WelcomeScreen(
-            onGuestContinue = {
-                viewModel.enterGuestMode()
-            },
-            onGoogleSignInClick = {
-                viewModel.setAuthLoading(true)
-                onGoogleSignInClicked(
-                    context = context,
-                    credentialManager = credentialManager,
-                    onAuthSuccess = {
-                        viewModel.setAuthLoading(false)
-                    },
-                    onAuthError = { msg ->
-                        viewModel.setAuthError(msg)
-                    },
-                    scope = scope
-                )
-            },
-            onToggleLanguage = {
-                val next = if (isArUi) AppLanguageOption.ENGLISH else AppLanguageOption.ARABIC
-                viewModel.updateSettings { it.copy(appLanguage = next) }
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(next.tag))
-            },
-            isGoogleLoading = uiState.authLoading,
-            isCheckingSession = autoChecking,
-            errorMessage = uiState.authError
+    val isGuest = (user == null && settings.guestMode)
+    if (user == null && !settings.guestMode) {
+        AuthScreen(
+            onAuthSuccess = { },
+            onContinueAsGuest = viewModel::enterGuestMode
         )
         return
     }
 
-    if (!settings.hasCompletedOnboarding && !settings.isGuestMode) {
-        OnboardingScreen(onFinishOnboarding = viewModel::completeOnboarding)
-        return
-    }
-
-    var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    var currentTab by rememberSaveable { mutableStateOf(AppTab.LEARN) }
     var activeOverlay by remember { mutableStateOf<ActiveOverlay>(ActiveOverlay.None) }
-    var handledDeepLink by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(initialNavTarget, uiState.grammarBook, uiState.storyBook) {
-        if (!handledDeepLink && !initialNavTarget.isNullOrBlank()) {
-            when (initialNavTarget) {
-                "camera" -> {
-                    activeOverlay = ActiveOverlay.CameraTranslator
-                    handledDeepLink = true
-                }
-                "reader" -> {
-                    val book = uiState.storyBook?.let { OpenBookTarget.Stories(it) }
-                        ?: uiState.grammarBook?.let { OpenBookTarget.Grammar(it) }
-                    if (book != null) {
-                        activeOverlay = ActiveOverlay.BookReader(book)
-                        handledDeepLink = true
-                    }
-                }
-            }
-        }
-    }
 
     LaunchedEffect(uiState.toastMessage) {
         val msg = uiState.toastMessage
@@ -339,22 +211,6 @@ private fun FluentPathAppRoot(
             snackbarHostState.showSnackbar(msg)
             viewModel.clearToast()
         }
-    }
-
-    // Smart Studio voice dictation state
-    var smartListening by remember { mutableStateOf(false) }
-    var smartVoiceTranscript by remember { mutableStateOf("") }
-    fun beginSmartVoiceDictation() {
-        smartVoiceRecognizer.startListening(
-            accent = settings.recognitionDialect,
-            onPartialResult = { smartVoiceTranscript = it },
-            onFinalResult = { smartVoiceTranscript = it },
-            onError = { viewModel.showToast(it) },
-            onListeningChanged = { smartListening = it }
-        )
-    }
-    val smartMicPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) beginSmartVoiceDictation() else viewModel.showToast("مطلوب إذن الميكروفون للإملاء الصوتي")
     }
 
     fun toggleAppLanguage() {
@@ -366,7 +222,6 @@ private fun FluentPathAppRoot(
     fun performSignOut() {
         viewModel.ttsController.stop()
         signOutUser(credentialManager = credentialManager, scope = scope)
-        viewModel.updateSettings { it.copy(isGuestMode = false) }
         viewModel.signOut()
     }
 
@@ -405,17 +260,7 @@ private fun FluentPathAppRoot(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Maintenance / Remote Config notice or OTA Release Update Banner
-                if (remoteFlags.bannerAnnouncementAr.isNotBlank()) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = remoteFlags.bannerAnnouncementAr,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
+                // Optional In-App Release Update Banner
                 uiState.releaseUpdate?.let { rel ->
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -426,13 +271,13 @@ private fun FluentPathAppRoot(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "🚀 تحديث جديد v${rel.latestVersionName} متاح الآن!",
+                                text = "🚀 Update v${rel.latestVersionName} available!",
                                 style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.weight(1f)
                             )
                             if (rel.downloadUrl.isNotBlank()) {
-                                TextButton(onClick = { viewModel.openReleaseDialogFromBanner(rel) }) {
-                                    Text("تحديث وتثبيت")
+                                TextButton(onClick = { ExternalLinksHelper.openUrl(context, rel.downloadUrl) }) {
+                                    Text("Download")
                                 }
                             }
                             TextButton(onClick = viewModel::dismissReleaseBanner) {
@@ -468,7 +313,7 @@ private fun FluentPathAppRoot(
                             ActiveOverlay.Settings -> SettingsScreen(
                                 settings = settings,
                                 progress = uiState.progress,
-                                userEmail = user?.email ?: "وضع الضيف (محلي)",
+                                userEmail = user?.email,
                                 offlineStats = uiState.offlineStats,
                                 availableVoices = uiState.availableVoices,
                                 onBack = { activeOverlay = ActiveOverlay.None },
@@ -477,112 +322,19 @@ private fun FluentPathAppRoot(
                                 onSelectAccent = viewModel::selectAccent,
                                 onPreviewVoice = viewModel::previewCurrentVoice,
                                 onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
-                                onOpenThemeStudio = { activeOverlay = ActiveOverlay.ThemeStudio },
-                                onSelectLauncherIcon = viewModel::selectLauncherIcon,
-                                onCheckUpdates = viewModel::checkAppUpdatesNow,
-                                isCheckingUpdates = uiState.isCheckingUpdates,
-                                updateStatusMessage = uiState.updateStatusMessage,
-                                onOpenCloudAdmin = { activeOverlay = ActiveOverlay.CloudAdmin },
                                 onSyncNow = viewModel::syncNow,
+                                onSyncCloudCurriculum = viewModel::syncCloudCurriculumAndBooks,
+                                onDownloadOfflineTranslationPack = { viewModel.downloadOfflineTranslationPack() },
                                 onExportProgressJson = viewModel::exportProgressJson,
                                 onSendTelegramBackupNow = viewModel::sendTelegramBackupNow,
                                 onResetProgress = viewModel::resetLearningProgress,
-                                onSignOut = ::performSignOut
-                            )
-
-                            ActiveOverlay.ThemeStudio -> ThemeAndIconStudioScreen(
-                                settings = settings,
-                                onSelectShapeTheme = { shape ->
-                                    viewModel.updateSettings { it.copy(shapeTheme = shape, fluentThemeStyleId = "") }
-                                },
-                                onSelectFluentStyle = { style ->
-                                    viewModel.selectFluentThemeStyle(style)
-                                },
-                                onSelectFontChoice = { choice: FluentFontChoice ->
-                                    viewModel.updateSettings {
-                                        it.copy(
-                                            fluentFontChoiceId = choice.name,
-                                            arabicFont = choice.arabicOption,
-                                            englishFont = choice.englishOption
-                                        )
-                                    }
-                                },
-                                onSelectLauncherIcon = viewModel::selectLauncherIcon,
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.SmartRequest -> SmartRequestScreen(
-                                savedCreations = savedAiCreations,
-                                isListeningVoice = smartListening,
-                                silentMode = settings.silentMode,
-                                voiceTranscriptHint = smartVoiceTranscript,
-                                hasEffectiveApiKey = viewModel.resolveEffectiveGeminiApiKey(settings.geminiApiKey).isNotBlank(),
-                                savedUserApiKey = settings.geminiApiKey,
-                                onSaveApiKey = viewModel::saveUserGeminiApiKey,
-                                onStartVoiceDictation = {
-                                    if (smartListening) {
-                                        smartVoiceRecognizer.stopListening()
-                                        smartListening = false
-                                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                        beginSmartVoiceDictation()
-                                    } else {
-                                        smartMicPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    }
-                                },
-                                onExecutePrompt = viewModel::executeSmartStudioPrompt,
-                                onSpeak = { text -> viewModel.speak(text) },
-                                onSaveFlashcardsToSrs = viewModel::saveSmartFlashcardsToSrs,
-                                onOpenAudioStory = { title, titleAr, bodyEn, bodyAr ->
-                                    activeOverlay = ActiveOverlay.BookReader(
-                                        OpenBookTarget.AudioStory(title, titleAr, bodyEn, bodyAr)
-                                    )
-                                },
-                                onStartRoleplay = { title, _, starter ->
-                                    viewModel.selectRoleplayScenario(title)
-                                    if (starter.isNotBlank()) viewModel.sendRoleplayMessage(starter)
-                                    activeOverlay = ActiveOverlay.None
-                                    currentTab = AppTab.AI_STUDIO
-                                },
-                                onToggleSavedPlanStep = viewModel::toggleSavedPlanStep,
-                                onDeleteCreation = viewModel::deleteSavedAiCreation,
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.CameraTranslator -> CameraTranslatorScreen(
-                                translationEngine = viewModel.translationEngine,
-                                onSpeak = { text -> viewModel.speak(text) },
-                                onSavedToSrs = { word ->
-                                    viewModel.showToast("✅ تمت إضافة «$word» للمراجعة السياقية التلقائية")
-                                },
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.DocumentTranslator -> DocumentTranslatorScreen(
-                                translationEngine = viewModel.translationEngine,
-                                onOpenInAudioReader = { title, bodyEn, bodyAr ->
-                                    activeOverlay = ActiveOverlay.BookReader(
-                                        OpenBookTarget.AudioStory(title, title, bodyEn, bodyAr)
-                                    )
-                                },
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.AiTutor -> AiTutorScreen(
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.Minerals -> MineralsScreen(
-                                onBack = { activeOverlay = ActiveOverlay.None }
-                            )
-
-                            ActiveOverlay.SpecialtyPacks -> SpecialtyPacksScreen(
-                                syncManager = viewModel.curriculumSyncManager,
-                                onBack = { activeOverlay = ActiveOverlay.None },
-                                onPackStatusChanged = { msg -> viewModel.showToast(msg) }
-                            )
-
-                            ActiveOverlay.CloudAdmin -> CloudAdminScreen(
-                                onBack = { activeOverlay = ActiveOverlay.Settings }
+                                onSignOut = ::performSignOut,
+                                isGuestMode = isGuest,
+                                geoExpandedCount = uiState.geoExpandedItems.size,
+                                vaultBusy = uiState.vaultBusy,
+                                onBackupVaultNow = viewModel::backupToPermanentVaultNow,
+                                onRestoreVaultNow = viewModel::restoreFromPermanentVaultNow,
+                                onExpandDatabaseNow = viewModel::expandDatabaseOnlineNow
                             )
 
                             ActiveOverlay.GeoPath -> GeoPathScreen(
@@ -605,9 +357,7 @@ private fun FluentPathAppRoot(
                                 onAskFollowUp = viewModel::askGeoFollowUp,
                                 onSpeak = { text, acc -> viewModel.speak(text, acc) },
                                 onOpenFahhemni = { topic, ctx -> viewModel.openFahhemni(topic, ctx, isGeoscience = true) },
-                                onAwardGeoXp = { xp -> viewModel.awardPracticeXp(xp, 2) },
-                                cachedGeoRocks = cachedGeoRocks,
-                                onSyncMacrostratRocks = viewModel::syncMacrostratRocks
+                                onAwardGeoXp = { xp -> viewModel.awardPracticeXp(xp, 2) }
                             )
 
                             ActiveOverlay.FeatureStudio -> AiFeatureStudioScreen(
@@ -622,6 +372,122 @@ private fun FluentPathAppRoot(
                                 onDuplicate = viewModel::duplicateCustomFeature,
                                 onDelete = viewModel::deleteCustomFeature
                             )
+
+                            ActiveOverlay.SmartRequest -> SmartRequestScreen(
+                                loading = uiState.smartRequestLoading,
+                                error = uiState.smartRequestError,
+                                latestCreation = uiState.latestSmartCreation,
+                                savedCreations = uiState.savedAiCreations,
+                                accent = SpeechAccent.fromCode(uiState.progress.accent),
+                                onExecutePrompt = { prompt ->
+                                    viewModel.executeSmartRequest(
+                                        userPrompt = prompt,
+                                        onOpenBook = { bookId -> activeOverlay = ActiveOverlay.RoomAudiobook(bookId) },
+                                        onOpenRoleplay = {
+                                            activeOverlay = ActiveOverlay.None
+                                            currentTab = AppTab.AI_STUDIO
+                                        }
+                                    )
+                                },
+                                onSelectCreation = viewModel::selectSavedSmartCreation,
+                                onTogglePlanTask = viewModel::toggleStudyPlanTask,
+                                onDeleteCreation = viewModel::deleteSavedAiCreation,
+                                onOpenBookById = { bookId -> activeOverlay = ActiveOverlay.RoomAudiobook(bookId) },
+                                onOpenRoleplay = {
+                                    activeOverlay = ActiveOverlay.None
+                                    currentTab = AppTab.AI_STUDIO
+                                },
+                                onSpeak = { text -> viewModel.speak(text) },
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            ActiveOverlay.CameraTranslator -> CameraTranslatorScreen(
+                                defaultEngine = TranslationEngineType.fromId(settings.translationEngine),
+                                onTranslateBatch = { list, src, tgt, eng ->
+                                    viewModel.translateBatchSmart(list, src, tgt, eng)
+                                },
+                                onTranslateWord = { word, src, tgt, eng ->
+                                    viewModel.translateTextSmart(word, src, tgt, eng)
+                                },
+                                onSaveWordToSrs = { word, ar, ex ->
+                                    viewModel.addWordToSrs(word = word, arabicMeaning = ar, exampleEn = ex, domain = "camera_ar")
+                                },
+                                onSpeak = { text -> viewModel.speak(text) },
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            ActiveOverlay.DocumentTranslator -> DocumentTranslatorScreen(
+                                defaultEngine = TranslationEngineType.fromId(settings.translationEngine),
+                                onSelectDefaultEngine = { eng ->
+                                    viewModel.updateSettings { it.copy(translationEngine = eng.id) }
+                                },
+                                onDownloadOfflinePack = { src, tgt ->
+                                    viewModel.downloadOfflineTranslationPack(src, tgt)
+                                },
+                                onOpenTranslatedInReader = { title, preview ->
+                                    viewModel.saveTranslatedDocumentAsAudiobook(title, preview) { bookId ->
+                                        activeOverlay = ActiveOverlay.RoomAudiobook(bookId)
+                                    }
+                                },
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            ActiveOverlay.SrsReview -> SrsReviewScreen(
+                                allCards = uiState.srsCards,
+                                dueCards = uiState.dueSrsCards,
+                                microLessonLoading = uiState.microLessonLoading,
+                                microLessonJson = uiState.microLessonJson,
+                                microLessonError = uiState.microLessonError,
+                                onRateCard = viewModel::recordSrsReview,
+                                onGenerateMicroLesson = viewModel::generateHardWordsMicroLesson,
+                                onSpeak = { text -> viewModel.speak(text) },
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            ActiveOverlay.ShadowingStudio -> ShadowingStudioScreen(
+                                tracks = uiState.shadowingTracks,
+                                defaultAccent = SpeechAccent.fromCode(uiState.progress.accent),
+                                isExpanding = uiState.shadowingExpanding,
+                                onExpandDatabase = viewModel::expandShadowingDatabaseOnline,
+                                onUpdateMastery = viewModel::updateShadowingMastery,
+                                onLookupWordOffline = viewModel::lookupWordOffline,
+                                onTranslateWordOnline = { word, src, tgt ->
+                                    viewModel.translateTextSmart(word, src, tgt)
+                                },
+                                onSaveWordToSrs = { word, ar, ex ->
+                                    viewModel.addWordToSrs(word = word, arabicMeaning = ar, exampleEn = ex, domain = "shadowing")
+                                },
+                                onBack = { activeOverlay = ActiveOverlay.None }
+                            )
+
+                            is ActiveOverlay.RoomAudiobook -> {
+                                val targetBook = uiState.roomBooks.firstOrNull { it.id == overlay.bookId }
+                                if (targetBook != null) {
+                                    AudiobookReaderScreen(
+                                        book = targetBook,
+                                        settings = settings,
+                                        accent = SpeechAccent.fromCode(uiState.progress.accent),
+                                        audioSpeechManager = viewModel.audioSpeechManager,
+                                        onLoadChapters = viewModel::loadRoomBookChapters,
+                                        onSaveProgress = viewModel::saveRoomBookProgress,
+                                        onTogglePageBookmark = viewModel::toggleBookPageBookmark,
+                                        onLookupWordOffline = viewModel::lookupWordOffline,
+                                        onTranslateWordOnline = { w, src, tgt ->
+                                            viewModel.translateTextSmart(w, src, tgt)
+                                        },
+                                        onSaveWordToSrs = { w, ar, ex ->
+                                            viewModel.addWordToSrs(word = w, arabicMeaning = ar, exampleEn = ex, domain = "audiobook")
+                                        },
+                                        onSummarizeChapter = viewModel::summarizeRoomBookChapter,
+                                        onGenerateChapterQuiz = viewModel::generateRoomBookChapterQuiz,
+                                        onUpdateSettings = viewModel::updateSettings,
+                                        onToggleAccent = viewModel::toggleAccent,
+                                        onBack = { activeOverlay = ActiveOverlay.None }
+                                    )
+                                } else {
+                                    LaunchedEffect(overlay.bookId) { activeOverlay = ActiveOverlay.None }
+                                }
+                            }
 
                             is ActiveOverlay.FeatureRunner -> CustomAiFeatureRunnerScreen(
                                 feature = overlay.feature,
@@ -638,76 +504,37 @@ private fun FluentPathAppRoot(
                                 settings = settings,
                                 accent = SpeechAccent.fromCode(uiState.progress.accent),
                                 bookmarks = uiState.bookmarks,
-                                audioManager = viewModel.audioSpeechManager,
                                 onBack = { activeOverlay = ActiveOverlay.None },
                                 onUpdateSettings = viewModel::updateSettings,
                                 onSaveChapterProgress = viewModel::saveBookChapterProgress,
                                 onSpeak = { text -> viewModel.speak(text) },
                                 onLookupWordOffline = viewModel::lookupWordOffline,
-                                onTranslateSentence = viewModel::translateSentenceContextual,
-                                onSummarizeChapterArabic = viewModel::summarizeChapterArabic,
-                                onGenerateChapterQuiz = viewModel::generateChapterQuiz,
                                 onToggleBookmark = viewModel::toggleBookmark,
                                 onSaveNote = viewModel::saveStudyNote,
-                                onOpenFahhemni = { topic, ctx -> viewModel.openFahhemni(topic, ctx) },
-                                onRecordPageRead = viewModel::recordPageRead,
-                                onLookupGlobalWord = viewModel::lookupGlobalWord,
-                                onLookupWikipedia = viewModel::lookupWikipediaSummary
-                            )
-
-                            is ActiveOverlay.DailyImmersion -> DailyImmersionScreen(
-                                initialMood = overlay.mood,
-                                settings = settings,
-                                onLoadSession = viewModel::loadDailyImmersionSession,
-                                onSendChatTurn = viewModel::sendImmersionChatTurn,
-                                onLookupWordOffline = viewModel::lookupWordOffline,
-                                onRecordContextWordSilently = viewModel::recordContextWordSilently,
-                                onSpeak = { text, rate, onDone ->
-                                    viewModel.ttsController.speak(
-                                        text = text,
-                                        accent = SpeechAccent.fromCode(uiState.progress.accent),
-                                        speechRate = rate,
-                                        preferredVoiceName = settings.voiceName,
-                                        persona = settings.voicePersona,
-                                        onDone = onDone
-                                    )
-                                },
-                                onStopSpeech = { viewModel.ttsController.stop() },
-                                onCompleteSession = viewModel::completeDailyImmersionSession,
-                                onBack = { activeOverlay = ActiveOverlay.None },
-                                onLookupGlobalWord = viewModel::lookupGlobalWord,
-                                onLookupWikipedia = viewModel::lookupWikipediaSummary
+                                onOpenFahhemni = { topic, ctx -> viewModel.openFahhemni(topic, ctx) }
                             )
 
                             ActiveOverlay.None -> when (currentTab) {
-                                AppTab.HOME -> HomeScreen(
-                                    onOpenAiTutor = { activeOverlay = ActiveOverlay.AiTutor },
-                                    onOpenDictionary = { currentTab = AppTab.LIBRARY },
-                                    onOpenGeology = { activeOverlay = ActiveOverlay.Minerals },
-                                    onOpenTranslator = { activeOverlay = ActiveOverlay.CameraTranslator }
-                                )
-
                                 AppTab.LEARN -> LearnScreen(
                                     progress = uiState.progress,
                                     settings = settings,
                                     pinnedFeatures = uiState.customFeatures.filter { it.isPinned },
-                                    miniLessons = miniLessons,
-                                    todayListeningMinutes = todayListeningMinutes,
+                                    roomGrammarLessons = uiState.roomGrammarLessons,
+                                    dueSrsCount = uiState.dueSrsCards.size,
                                     soundHaptics = soundHaptics,
                                     onSelectLevel = viewModel::selectLevel,
                                     onToggleAccent = viewModel::toggleAccent,
                                     onToggleLanguage = ::toggleAppLanguage,
                                     onOpenSettings = { activeOverlay = ActiveOverlay.Settings },
-                                    onStartDailyImmersion = { mood ->
-                                        activeOverlay = ActiveOverlay.DailyImmersion(mood)
-                                    },
-                                    onOpenAudioLibrary = { currentTab = AppTab.LIBRARY },
-                                    onOpenTranslator = { activeOverlay = ActiveOverlay.DocumentTranslator },
                                     onOpenGeoPath = { activeOverlay = ActiveOverlay.GeoPath },
                                     onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
                                     onOpenSmartRequest = { activeOverlay = ActiveOverlay.SmartRequest },
-                                    onOpenSpecialtyPacks = { activeOverlay = ActiveOverlay.SpecialtyPacks },
-                                    onGenerateMiniLesson = viewModel::generateErrorBasedMiniLessonNow,
+                                    onOpenCameraTranslator = { activeOverlay = ActiveOverlay.CameraTranslator },
+                                    onOpenDocumentTranslator = { activeOverlay = ActiveOverlay.DocumentTranslator },
+                                    onOpenSrsReview = { activeOverlay = ActiveOverlay.SrsReview },
+                                    onOpenShadowingStudio = { activeOverlay = ActiveOverlay.ShadowingStudio },
+                                    shadowingTrackCount = uiState.shadowingTracks.size,
+                                    onLookupWordOffline = viewModel::lookupWordOffline,
                                     onRunFeature = { feat -> activeOverlay = ActiveOverlay.FeatureRunner(feat) },
                                     onSpeak = { text -> viewModel.speak(text) },
                                     onCompleteLesson = viewModel::completeLesson,
@@ -721,21 +548,9 @@ private fun FluentPathAppRoot(
                                     progress = uiState.progress,
                                     settings = settings,
                                     bookmarks = uiState.bookmarks,
+                                    soundHaptics = soundHaptics,
                                     onSpeak = { text -> viewModel.speak(text) },
-                                    onSpeakWithRate = { text, rate ->
-                                        viewModel.ttsController.speak(
-                                            text = text,
-                                            accent = SpeechAccent.fromCode(uiState.progress.accent),
-                                            speechRate = rate,
-                                            preferredVoiceName = settings.voiceName,
-                                            persona = settings.voicePersona
-                                        )
-                                    },
-                                    onStartDailyImmersion = { mood ->
-                                        activeOverlay = ActiveOverlay.DailyImmersion(mood)
-                                    },
-                                    onRecordContextWordSilently = viewModel::recordContextWordSilently,
-                                    onRequestAiPronunciationTip = viewModel::requestPronunciationTip,
+                                    onToggleWordMastered = viewModel::toggleWordMastered,
                                     onCompleteReading = viewModel::completeReading,
                                     onCompleteSpeaking = viewModel::completeSpeaking,
                                     onToggleBookmark = viewModel::toggleBookmark,
@@ -743,9 +558,7 @@ private fun FluentPathAppRoot(
                                     onSelectVoicePersona = { persona ->
                                         viewModel.updateSettings { it.copy(voicePersona = persona, speechSpeed = persona.rate) }
                                     },
-                                    onOpenFahhemni = { topic, ctx -> viewModel.openFahhemni(topic, ctx) },
-                                    onLookupGlobalWord = viewModel::lookupGlobalWord,
-                                    onLookupWikipedia = viewModel::lookupWikipediaSummary
+                                    onOpenFahhemni = { topic, ctx -> viewModel.openFahhemni(topic, ctx) }
                                 )
 
                                 AppTab.AI_STUDIO -> AiStudioScreen(
@@ -796,6 +609,14 @@ private fun FluentPathAppRoot(
                                     youtubeSyncing = uiState.youtubeSyncing,
                                     youtubeStatusMessage = uiState.youtubeStatusMessage,
                                     soundHaptics = soundHaptics,
+                                    roomBooks = uiState.roomBooks,
+                                    cloudSyncing = uiState.cloudCurriculumSyncing,
+                                    onOpenRoomBook = { book -> activeOverlay = ActiveOverlay.RoomAudiobook(book.id) },
+                                    onImportRoomBook = viewModel::importBookIntoRoom,
+                                    onDeleteRoomBook = viewModel::deleteRoomBook,
+                                    onSyncCloudBooks = viewModel::syncCloudCurriculumAndBooks,
+                                    onOpenCameraTranslator = { activeOverlay = ActiveOverlay.CameraTranslator },
+                                    onOpenDocumentTranslator = { activeOverlay = ActiveOverlay.DocumentTranslator },
                                     onOpenBook = { target -> activeOverlay = ActiveOverlay.BookReader(target) },
                                     onImportBook = viewModel::importBookAndExtractVocab,
                                     onDeleteImportedBook = viewModel::deleteImportedBook,
@@ -813,34 +634,18 @@ private fun FluentPathAppRoot(
                                     onAddPlaylist = viewModel::addYouTubePlaylist,
                                     onSelectPlaylist = viewModel::loadPlaylistVideos,
                                     onSyncPlaylist = viewModel::syncYouTubePlaylistNow,
-                                    onDeletePlaylist = viewModel::deleteYouTubePlaylist,
-                                    onOpenCameraTranslator = { activeOverlay = ActiveOverlay.CameraTranslator },
-                                    onOpenDocumentTranslator = { activeOverlay = ActiveOverlay.DocumentTranslator },
-                                    onOpenSpecialtyPacks = { activeOverlay = ActiveOverlay.SpecialtyPacks },
-                                    roomBooks = roomBooks,
-                                    cachedGlobalCatalog = cachedGlobalCatalog,
-                                    onSearchGlobalBooks = viewModel::searchGlobalBooks,
-                                    onDownloadGlobalBook = viewModel::downloadGlobalBook
+                                    onDeletePlaylist = viewModel::deleteYouTubePlaylist
                                 )
 
                                 AppTab.PROFILE -> ProfileScreen(
                                     progress = uiState.progress,
-                                    userEmail = user?.email ?: "وضع الضيف (محلي)",
+                                    userEmail = user?.email ?: "ضيف · Guest Mode",
                                     bookmarkCount = uiState.bookmarks.size,
                                     settings = settings,
-                                    recentStats = recentStats,
-                                    dueSrsCount = dueSrsCount,
-                                    isCheckingUpdates = uiState.isCheckingUpdates,
-                                    updateStatusMessage = uiState.updateStatusMessage,
-                                    onCheckUpdates = viewModel::checkAppUpdatesNow,
                                     onOpenSettings = { activeOverlay = ActiveOverlay.Settings },
                                     onOpenFeatureStudio = { activeOverlay = ActiveOverlay.FeatureStudio },
                                     onAwardDrillXp = { xp -> viewModel.awardPracticeXp(xp, 2) },
                                     onSignOut = ::performSignOut
-                                )
-
-                                AppTab.CODE_ASSISTANT -> CodeAssistantScreen(
-                                    onBack = { currentTab = AppTab.HOME }
                                 )
                             }
                         }
@@ -848,17 +653,6 @@ private fun FluentPathAppRoot(
                 }
             }
         }
-    }
-
-    uiState.githubReleaseDialog?.let { release ->
-        AppUpdateDialog(
-            release = release,
-            downloadState = updateDownloadState,
-            onUpdateAndInstall = viewModel::startGitHubUpdateDownload,
-            onOpenInstallPermissionSettings = viewModel::openInstallPermissionSettings,
-            onRetryInstallFile = viewModel::retryInstallDownloadedApk,
-            onDismiss = viewModel::dismissGitHubUpdateDialog
-        )
     }
 
     // Global Contextual "💡 فهمني" Smart Helper Sheet
@@ -875,23 +669,8 @@ private fun FluentPathAppRoot(
             onRequestAiBreakdown = viewModel::requestFahhemniAiBreakdown,
             onSpeak = { text, acc -> viewModel.speak(text, acc) },
             onSaveToReview = { entry ->
-                scope.launch {
-                    if (user != null) {
-                        viewModel.toggleBookmark(entry)
-                    } else {
-                        viewModel.roomDb.srsDao().upsertReview(
-                            SpacedRepetitionEntity(
-                                wordId = "bm_${entry.word.lowercase()}",
-                                word = entry.word,
-                                phonetic = entry.phonetic,
-                                arabicMeaning = entry.arabicMeaning,
-                                exampleEn = entry.example,
-                                domain = entry.category
-                            )
-                        )
-                    }
-                    viewModel.showToast("✅ تم الحفظ للمراجعة")
-                }
+                viewModel.toggleBookmark(entry)
+                viewModel.showToast("✅ تم الحفظ للمراجعة")
             },
             onDismiss = viewModel::closeFahhemni
         )

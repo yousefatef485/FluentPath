@@ -1,451 +1,277 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.data.MissingGeminiApiKeyException
-import com.example.data.SmartAiResult
-import com.example.data.SmartFlashcard
-import com.example.data.SmartPlanStep
-import com.example.data.SmartQuizQuestion
+import androidx.core.content.ContextCompat
+import com.example.audio.VoiceRecognizerController
+import com.example.data.SpeechAccent
 import com.example.data.room.SavedAiCreationEntity
-import com.example.ui.components.DynamicAiResultView
-import com.example.ui.components.LiveIconKind
-import com.example.ui.components.LiveThemeIcon
-import com.example.ui.theme.AppThemedCard
-import kotlinx.coroutines.launch
+import com.example.ui.components.ArabicTextBlock
+import com.example.ui.components.EnglishText
 import org.json.JSONArray
 import org.json.JSONObject
 
-@kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SmartRequestScreen(
+    loading: Boolean,
+    error: String?,
+    latestCreation: SavedAiCreationEntity?,
     savedCreations: List<SavedAiCreationEntity>,
-    isListeningVoice: Boolean,
-    silentMode: Boolean,
-    voiceTranscriptHint: String,
-    hasEffectiveApiKey: Boolean = false,
-    savedUserApiKey: String = "",
-    onSaveApiKey: suspend (String) -> Unit = {},
-    onStartVoiceDictation: () -> Unit,
-    onExecutePrompt: suspend (String) -> Result<SmartAiResult>,
-    onSpeak: (String) -> Unit,
-    onSaveFlashcardsToSrs: (List<SmartFlashcard>) -> Unit,
-    onOpenAudioStory: (title: String, titleAr: String, bodyEn: String, bodyAr: String) -> Unit,
-    onStartRoleplay: (title: String, level: String, starterPrompt: String) -> Unit,
-    onToggleSavedPlanStep: (creationId: String, nextChecklistJson: String) -> Unit,
+    accent: SpeechAccent,
+    onExecutePrompt: (String) -> Unit,
+    onSelectCreation: (SavedAiCreationEntity) -> Unit,
+    onTogglePlanTask: (SavedAiCreationEntity, String) -> Unit,
     onDeleteCreation: (String) -> Unit,
+    onOpenBookById: (String) -> Unit,
+    onOpenRoleplay: () -> Unit,
+    onSpeak: (String) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
-    val scope = rememberCoroutineScope()
-    val clipboardManager = LocalClipboardManager.current
 
-    var input by remember { mutableStateOf("") }
-    if (voiceTranscriptHint.isNotBlank() && isListeningVoice) {
-        input = voiceTranscriptHint
-    }
-    var isRunning by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var latestResult by remember { mutableStateOf<SmartAiResult?>(null) }
+    val context = LocalContext.current
+    var promptText by remember { mutableStateOf("") }
+    var isDictating by remember { mutableStateOf(false) }
+    val voiceController = remember(context) { VoiceRecognizerController(context) }
 
-    var showApiKeyCard by remember { mutableStateOf(false) }
-    var apiKeyDraft by remember(savedUserApiKey) { mutableStateOf(savedUserApiKey) }
-    var revealKey by remember { mutableStateOf(false) }
-    var pendingPromptAfterKeySave by remember { mutableStateOf<String?>(null) }
-
-    fun triggerPromptExecution(promptText: String) {
-        val cleaned = promptText.trim()
-        if (cleaned.isBlank() || isRunning) return
-        if (!hasEffectiveApiKey) {
-            pendingPromptAfterKeySave = cleaned
-            showApiKeyCard = true
-            errorMsg = null
-            return
-        }
-        isRunning = true
-        errorMsg = null
-        scope.launch {
-            val res = onExecutePrompt(cleaned)
-            isRunning = false
-            res.onSuccess { latestResult = it }
-                .onFailure { err ->
-                    if (err is MissingGeminiApiKeyException) {
-                        pendingPromptAfterKeySave = cleaned
-                        showApiKeyCard = true
-                        errorMsg = null
-                    } else {
-                        errorMsg = err.localizedMessage ?: "تعذر تنفيذ الطلب"
-                    }
-                }
-        }
+    DisposableEffect(Unit) {
+        onDispose { voiceController.stopListening() }
     }
 
-    val quickPrompts = listOf(
-        "جهّز لي 8 بطاقات مفردات لاجتماع عمل مع النطق والأمثلة",
-        "أنشئ لي اختبار تفاعلي من 5 أسئلة على الأزمنة الشرطية If",
-        "اكتب قصة صوتية مشوّقة بمستوى B1 في مطعم في لندن",
-        "اعمل خطة تعلم لمدة 5 أيام لتحسين التحدث والنطق",
-        "أنشئ سيناريو محادثة في مقابلة عمل هندسية",
-        "فعّل الوضع الداكن واجعل شكل التطبيق حجرياً"
-    )
-
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LiveThemeIcon(kind = LiveIconKind.AI_COMPASS_STAR, size = 24.dp, contentDescription = "Smart Studio")
-                        Column {
-                            Text("اطلب من التطبيق (Smart Studio)", fontWeight = FontWeight.Bold)
-                            Text("Direct Gemini REST Engine · Guest Ready", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("smart_request_back_btn")) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { showApiKeyCard = !showApiKeyCard },
-                        modifier = Modifier.testTag("smart_studio_key_toggle_btn")
-                    ) {
-                        Icon(
-                            imageVector = if (hasEffectiveApiKey) Icons.Rounded.Verified else Icons.Rounded.Key,
-                            contentDescription = "Gemini API Key settings",
-                            tint = if (hasEffectiveApiKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voiceController.startListening(
+                accent = accent,
+                onPartialResult = { promptText = it },
+                onFinalResult = { promptText = it },
+                onError = { isDictating = false },
+                onListeningChanged = { isDictating = it }
             )
         }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                AnimatedVisibility(visible = showApiKeyCard) {
-                    AppThemedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .testTag("gemini_api_key_card")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Key,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "إعداد مفتاح Gemini API المباشر",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "يعمل مباشرة في وضع الضيف بدون Firebase. ألصق مفتاحك (AIza...) ليتم حفظه محلياً وتشغيل الطلب فوراً.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+    }
 
-                            OutlinedTextField(
-                                value = apiKeyDraft,
-                                onValueChange = { apiKeyDraft = it },
-                                label = { Text("Gemini API Key (AIza...)") },
-                                placeholder = { Text("AIzaSy...") },
-                                singleLine = true,
-                                visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
-                                trailingIcon = {
-                                    TextButton(onClick = { revealKey = !revealKey }) {
-                                        Text(if (revealKey) "إخفاء" else "إظهار")
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("gemini_api_key_input")
-                            )
+    val suggestions = remember {
+        listOf(
+            "أنشئ 8 بطاقات مفردات لمقابلة عمل تقنية",
+            "اختبرني في الأزمنة الإنجليزية (5 أسئلة)",
+            "اكتب قصة صوتية شيّقة عن الفضاء بمستوى B1",
+            "صمّم خطة تعلم يومية لمدة أسبوع للـ IELTS",
+            "تدرّب معي على محادثة حجز فندق في لندن",
+            "فعّل الوضع الليلي وبطّئ سرعة النطق"
+        )
+    }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Button(
-                                    onClick = {
-                                        val candidate = apiKeyDraft.trim().ifBlank {
-                                            clipboardManager.getText()?.text?.trim().orEmpty()
-                                        }
-                                        if (candidate.isBlank()) {
-                                            errorMsg = "الحافظة فارغة — يرجى لصق مفتاح Gemini API (AIza...) في الحقل أعلاه."
-                                            return@Button
-                                        }
-                                        apiKeyDraft = candidate
-                                        errorMsg = null
-                                        scope.launch {
-                                            onSaveApiKey(candidate)
-                                            showApiKeyCard = false
-                                            val queued = pendingPromptAfterKeySave ?: input.trim()
-                                            pendingPromptAfterKeySave = null
-                                            if (queued.isNotBlank()) {
-                                                isRunning = true
-                                                val res = onExecutePrompt(queued)
-                                                isRunning = false
-                                                res.onSuccess { latestResult = it }
-                                                    .onFailure { errorMsg = it.localizedMessage ?: "تعذر تنفيذ الطلب" }
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("save_gemini_api_key_btn")
-                                ) {
-                                    Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("لصق وحفظ مفتاح Gemini API")
-                                }
-
-                                if (savedUserApiKey.isNotBlank()) {
-                                    FilledTonalButton(
-                                        onClick = {
-                                            apiKeyDraft = ""
-                                            scope.launch { onSaveApiKey("") }
-                                        },
-                                        modifier = Modifier.height(48.dp)
-                                    ) {
-                                        Text("مسح")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("smart_req_back_btn")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
             }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("✨ اطلب من التطبيق (Smart Studio)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("بطاقات · اختبارات · قصص صوتية · خطط دراسة · محادثات · تحكم بالتطبيق", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
 
-            item {
-                AppThemedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("اكتب أو أملِ أي طلب بالعربية أو الإنجليزية:", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Surface(
-                                onClick = { showApiKeyCard = !showApiKeyCard },
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (hasEffectiveApiKey) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+        // Prompt Input + Voice Dictation + Execute Button
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    label = { Text("اكتب أو أملِ طلبك بالعربية أو الإنجليزية...") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth().testTag("smart_req_input"),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                if (isDictating) {
+                                    voiceController.stopListening()
+                                    isDictating = false
                                 } else {
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (hasEffectiveApiKey) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                    else MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
-                                ),
-                                modifier = Modifier.testTag("smart_studio_api_status_chip")
-                            ) {
-                                Text(
-                                    text = if (hasEffectiveApiKey) "Gemini Key جاهز" else "أضف مفتاح API",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (hasEffectiveApiKey) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            placeholder = { Text("مثال: أنشئ لي بطاقات لمفردات السفر أو فعّل الوضع النهري...") },
-                            minLines = 2,
-                            maxLines = 4,
-                            trailingIcon = {
-                                if (!silentMode) {
-                                    IconButton(onClick = onStartVoiceDictation) {
-                                        Icon(
-                                            Icons.Rounded.Mic,
-                                            contentDescription = "Voice dictation",
-                                            tint = if (isListeningVoice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        voiceController.startListening(
+                                            accent = accent,
+                                            onPartialResult = { promptText = it },
+                                            onFinalResult = { promptText = it },
+                                            onError = { isDictating = false },
+                                            onListeningChanged = { isDictating = it }
                                         )
+                                    } else {
+                                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().testTag("smart_request_input")
-                        )
-
-                        Button(
-                            onClick = { triggerPromptExecution(input) },
-                            enabled = !isRunning && input.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("smart_request_execute_btn")
+                            modifier = Modifier.testTag("smart_req_mic_btn")
                         ) {
-                            if (isRunning) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            } else {
-                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (isRunning) "جاري البناء والتنفيذ عبر Gemini..." else "تنفيذ وبناء فوري")
-                        }
-
-                        errorMsg?.let { err ->
-                            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
-                                Text(err, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-
-                        Text("اقتراحات جاهزة بنقرة واحدة:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            quickPrompts.forEach { suggestion ->
-                                AssistChip(
-                                    onClick = {
-                                        input = suggestion
-                                        triggerPromptExecution(suggestion)
-                                    },
-                                    label = { Text(suggestion, maxLines = 1) }
-                                )
-                            }
+                            Icon(
+                                imageVector = if (isDictating) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                contentDescription = "إملاء صوتي",
+                                tint = if (isDictating) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
+                )
+
+                Button(
+                    onClick = { onExecutePrompt(promptText) },
+                    enabled = !loading && promptText.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("smart_req_execute_btn")
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("جاري التنفيذ وبناء المحتوى التفاعلي...")
+                    } else {
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("نفّذ الطلب الآن")
+                    }
+                }
+
+                if (!error.isNullOrBlank()) {
+                    Text("⚠️ $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
 
-            latestResult?.let { res ->
-                item {
-                    DynamicAiResultView(
-                        result = res,
-                        onSpeak = onSpeak,
-                        onSaveFlashcardsToSrs = onSaveFlashcardsToSrs,
-                        onOpenAudioStory = onOpenAudioStory,
-                        onStartRoleplay = onStartRoleplay
-                    )
-                }
+        // One-Tap Suggested Prompts
+        Text("💡 اقتراحات سريعة بنقرة واحدة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            suggestions.forEachIndexed { idx, chipText ->
+                SuggestionChip(
+                    onClick = {
+                        promptText = chipText
+                        onExecutePrompt(chipText)
+                    },
+                    label = { Text(chipText) },
+                    modifier = Modifier.testTag("smart_req_chip_$idx")
+                )
             }
+        }
 
-            if (savedCreations.isNotEmpty()) {
-                item {
-                    Text(
-                        "المكتبة الذكية المحفوظة (${savedCreations.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+        // Active / Latest Generated Result Renderer
+        val activeEntity = latestCreation ?: savedCreations.firstOrNull()
+        if (activeEntity != null) {
+            SmartCreationInteractiveCard(
+                entity = activeEntity,
+                onTogglePlanTask = { taskKey -> onTogglePlanTask(activeEntity, taskKey) },
+                onOpenBookById = onOpenBookById,
+                onOpenRoleplay = onOpenRoleplay,
+                onSpeak = onSpeak
+            )
+        }
+
+        // Saved AI Creations History (Room SQLite — Offline Re-use)
+        if (savedCreations.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "🗂️ إبداعاتك المحفوظة في قاعدة البيانات (${savedCreations.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            savedCreations.forEach { item ->
+                val badge = when (item.creationType) {
+                    "CUSTOM_FLASHCARDS" -> "🃏 بطاقات"
+                    "INTERACTIVE_QUIZ" -> "📝 اختبار"
+                    "AUDIO_STORY" -> "🎧 قصة صوتية"
+                    "STUDY_PLAN" -> "📅 خطة تعلم"
+                    "ROLEPLAY_SCENARIO" -> "🎭 محادثة"
+                    "APP_ACTION" -> "⚙️ أمر تطبيق"
+                    else -> "✨ ذكي"
                 }
-                items(savedCreations, key = { it.id }) { entity ->
-                    val parsed = remember(entity.payloadJson, entity.actionType) {
-                        decodeSavedCreation(entity)
-                    }
-                    val checklist = remember(entity.checklistProgressJson) {
-                        runCatching {
-                            val arr = JSONArray(entity.checklistProgressJson)
-                            (0 until arr.length()).map { arr.optBoolean(it, false) }
-                        }.getOrDefault(emptyList())
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "الطلب: ${entity.prompt}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1
-                            )
-                            IconButton(onClick = { onDeleteCreation(entity.id) }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete saved AI creation")
-                            }
+                Card(
+                    onClick = { onSelectCreation(item) },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(
+                        if (activeEntity?.id == item.id) 1.5.dp else 1.dp,
+                        if (activeEntity?.id == item.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("saved_ai_item_${item.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("$badge · ${item.titleAr}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(item.prompt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        parsed?.let {
-                            DynamicAiResultView(
-                                result = it,
-                                onSpeak = onSpeak,
-                                onSaveFlashcardsToSrs = onSaveFlashcardsToSrs,
-                                onOpenAudioStory = onOpenAudioStory,
-                                onStartRoleplay = onStartRoleplay,
-                                planCheckedStates = checklist,
-                                onTogglePlanStep = { stepIdx, checked ->
-                                    val stepsSize = (it as? SmartAiResult.StudyPlan)?.steps?.size ?: 7
-                                    val next = MutableList(stepsSize) { idx ->
-                                        if (idx == stepIdx) checked else checklist.getOrElse(idx) { false }
-                                    }
-                                    onToggleSavedPlanStep(entity.id, JSONArray(next).toString())
-                                }
-                            )
+                        IconButton(onClick = { onDeleteCreation(item.id) }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -454,56 +280,211 @@ fun SmartRequestScreen(
     }
 }
 
-private fun decodeSavedCreation(entity: SavedAiCreationEntity): SmartAiResult? {
-    return runCatching {
-        val json = JSONObject(entity.payloadJson)
-        when (entity.actionType) {
-            "INTERACTIVE_QUIZ" -> {
-                val arr = json.optJSONArray("questions") ?: JSONArray()
-                val qs = (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    val optArr = o.optJSONArray("options") ?: JSONArray()
-                    SmartQuizQuestion(
-                        question = o.optString("question"),
-                        options = (0 until optArr.length()).map { optArr.optString(it) },
-                        answerIndex = o.optInt("answerIndex", 0),
-                        explanationArabic = o.optString("explanationArabic")
-                    )
+@Composable
+private fun SmartCreationInteractiveCard(
+    entity: SavedAiCreationEntity,
+    onTogglePlanTask: (String) -> Unit,
+    onOpenBookById: (String) -> Unit,
+    onOpenRoleplay: () -> Unit,
+    onSpeak: (String) -> Unit
+) {
+    val payload = remember(entity.id, entity.payloadJson) {
+        runCatching { JSONObject(entity.payloadJson) }.getOrDefault(JSONObject())
+    }
+    val progress = remember(entity.id, entity.progressJson) {
+        runCatching { JSONObject(entity.progressJson) }.getOrDefault(JSONObject())
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(entity.titleAr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (entity.titleEn.isNotBlank()) {
+                        Text(entity.titleEn, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                SmartAiResult.InteractiveQuiz(entity.titleEn, entity.titleAr, qs, entity.payloadJson)
             }
-            "AUDIO_STORY" -> SmartAiResult.AudioStory(
-                entity.titleEn,
-                entity.titleAr,
-                json.optString("level", "B1"),
-                json.optString("storyEn"),
-                json.optString("storyAr"),
-                entity.payloadJson
-            )
-            "STUDY_PLAN" -> {
-                val arr = json.optJSONArray("planSteps") ?: JSONArray()
-                val steps = (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    SmartPlanStep(o.optString("dayLabel"), o.optString("taskEn"), o.optString("taskAr"))
-                }
-                SmartAiResult.StudyPlan(entity.titleEn, entity.titleAr, steps, entity.payloadJson)
+            val summary = payload.optString("summaryAr")
+            if (summary.isNotBlank()) {
+                ArabicTextBlock(text = summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            "ROLEPLAY_SCENARIO" -> SmartAiResult.RoleplayScenario(
-                entity.titleEn,
-                entity.titleAr,
-                json.optString("roleplayCategory", "Custom"),
-                json.optString("level", "B1"),
-                json.optString("starterPrompt"),
-                entity.payloadJson
-            )
-            else -> {
-                val arr = json.optJSONArray("flashcards") ?: JSONArray()
-                val cards = (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    SmartFlashcard(o.optString("word"), o.optString("phonetic"), o.optString("arabic"), o.optString("exampleEn"))
+
+            when (entity.creationType) {
+                "CUSTOM_FLASHCARDS" -> {
+                    val cards = payload.optJSONArray("flashcards") ?: JSONArray()
+                    for (i in 0 until cards.length()) {
+                        val c = cards.optJSONObject(i) ?: continue
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("${c.optString("word")} ${c.optString("phonetic")}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    ArabicTextBlock(text = c.optString("arabicMeaning"))
+                                    val exSentence = c.optString("exampleEn")
+                                    if (exSentence.isNotBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            EnglishText(exSentence, modifier = Modifier.weight(1f))
+                                            IconButton(
+                                                onClick = { onSpeak(exSentence) },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Rounded.VolumeUp,
+                                                    contentDescription = "استمع للجملة المثال",
+                                                    tint = MaterialTheme.colorScheme.secondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                IconButton(onClick = { onSpeak(c.optString("word")) }) {
+                                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "نطق الكلمة")
+                                }
+                            }
+                        }
+                    }
                 }
-                SmartAiResult.CustomFlashcards(entity.titleEn, entity.titleAr, cards, entity.payloadJson)
+
+                "INTERACTIVE_QUIZ" -> {
+                    val qs = payload.optJSONArray("quizQuestions") ?: JSONArray()
+                    var answeredCount by remember(entity.id) { mutableIntStateOf(0) }
+                    var score by remember(entity.id) { mutableIntStateOf(0) }
+                    Text("النتيجة: $score / ${qs.length()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    for (i in 0 until qs.length()) {
+                        val q = qs.optJSONObject(i) ?: continue
+                        val opts = q.optJSONArray("options") ?: JSONArray()
+                        val ansIdx = q.optInt("answerIndex", 0)
+                        var picked by remember(entity.id, i) { mutableStateOf<Int?>(null) }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${i + 1}. ${q.optString("question")}", fontWeight = FontWeight.SemiBold)
+                                for (oIdx in 0 until opts.length()) {
+                                    val optText = opts.optString(oIdx)
+                                    val bg = when {
+                                        picked == null -> MaterialTheme.colorScheme.surface
+                                        oIdx == ansIdx -> Color(0xFF16A34A).copy(alpha = 0.22f)
+                                        picked == oIdx -> MaterialTheme.colorScheme.errorContainer
+                                        else -> MaterialTheme.colorScheme.surface
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = bg,
+                                        modifier = Modifier.fillMaxWidth().clickable(enabled = picked == null) {
+                                            picked = oIdx
+                                            answeredCount++
+                                            if (oIdx == ansIdx) score++
+                                        }
+                                    ) {
+                                        Text(optText, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                                if (picked != null && q.optString("arabicExplanation").isNotBlank()) {
+                                    ArabicTextBlock(text = "💡 ${q.optString("arabicExplanation")}", color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "AUDIO_STORY" -> {
+                    val linkedBookId = payload.optString("linkedBookId")
+                    val storyPreview = payload.optString("storyContentEn").take(450)
+                    if (storyPreview.isNotBlank()) {
+                        EnglishText(storyPreview)
+                    }
+                    if (linkedBookId.isNotBlank()) {
+                        Button(
+                            onClick = { onOpenBookById(linkedBookId) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.Headphones, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("افتح في القارئ الصوتي المتزامن الآن")
+                        }
+                    }
+                }
+
+                "STUDY_PLAN" -> {
+                    val days = payload.optJSONArray("studyPlanDays") ?: JSONArray()
+                    for (d in 0 until days.length()) {
+                        val dayObj = days.optJSONObject(d) ?: continue
+                        val tasks = dayObj.optJSONArray("tasks") ?: JSONArray()
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("📅 ${dayObj.optString("dayTitle")}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                for (t in 0 until tasks.length()) {
+                                    val taskText = tasks.optString(t)
+                                    val key = "d${d}_t${t}"
+                                    val checked = progress.optBoolean(key, false)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth().clickable { onTogglePlanTask(key) }
+                                    ) {
+                                        Checkbox(checked = checked, onCheckedChange = { onTogglePlanTask(key) })
+                                        Text(taskText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "ROLEPLAY_SCENARIO" -> {
+                    val starter = payload.optString("roleplayStarterEn")
+                    if (starter.isNotBlank()) {
+                        EnglishText("\"$starter\"")
+                    }
+                    FilledTonalButton(
+                        onClick = onOpenRoleplay,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("ابدأ المحادثة التفاعلية الآن")
+                    }
+                }
+
+                "APP_ACTION" -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "✅ تم تنفيذ الأمر داخل التطبيق: ${payload.optString("appActionCommand")}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
             }
         }
-    }.getOrNull()
+    }
 }

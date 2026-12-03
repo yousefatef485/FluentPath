@@ -659,79 +659,34 @@ class OfflineDictionaryHelper(context: Context) : SQLiteOpenHelper(
         results
     }
 
-    private fun buildWordCandidates(cleaned: String): List<String> {
-        val candidates = linkedSetOf(cleaned)
-        if (cleaned.endsWith("'s") || cleaned.endsWith("’s")) {
-            candidates.add(cleaned.dropLast(2))
-        }
-        if (cleaned.endsWith("ies") && cleaned.length > 4) {
-            candidates.add(cleaned.dropLast(3) + "y")
-        }
-        if (cleaned.endsWith("es") && cleaned.length > 3) {
-            candidates.add(cleaned.dropLast(2))
-            candidates.add(cleaned.dropLast(1))
-        }
-        if (cleaned.endsWith("s") && !cleaned.endsWith("ss") && cleaned.length > 3) {
-            candidates.add(cleaned.dropLast(1))
-        }
-        if (cleaned.endsWith("ing") && cleaned.length > 5) {
-            val stem = cleaned.dropLast(3)
-            candidates.add(stem)
-            candidates.add(stem + "e")
-            if (stem.length >= 2 && stem.last() == stem[stem.length - 2]) {
-                candidates.add(stem.dropLast(1))
-            }
-        }
-        if (cleaned.endsWith("ied") && cleaned.length > 4) {
-            candidates.add(cleaned.dropLast(3) + "y")
-        }
-        if (cleaned.endsWith("ed") && cleaned.length > 4) {
-            val stem = cleaned.dropLast(2)
-            candidates.add(stem)
-            candidates.add(cleaned.dropLast(1))
-            if (stem.length >= 2 && stem.last() == stem[stem.length - 2]) {
-                candidates.add(stem.dropLast(1))
-            }
-        }
-        if (cleaned.endsWith("ly") && cleaned.length > 4) {
-            candidates.add(cleaned.dropLast(2))
-        }
-        return candidates.filter { it.length >= 2 }
-    }
-
     suspend fun lookupWord(rawToken: String): DictionaryEntry? = withContext(Dispatchers.IO) {
         val cleaned = rawToken.trim().lowercase().replace(Regex("[^a-z\\s-]"), "").trim()
         if (cleaned.isEmpty()) return@withContext null
 
-        val candidates = buildWordCandidates(cleaned)
-        for (cand in candidates) {
-            CurriculumData.lookupWord(cand)?.let { return@withContext it }
-        }
+        CurriculumData.lookupWord(cleaned)?.let { return@withContext it }
 
         ensureDatabasePrepared()
         val db = readableDatabase
-        for (cand in candidates) {
-            db.rawQuery(
-                """
-                SELECT id, word, phonetic, pos, level, arabic, definition, example
-                FROM words
-                WHERE word = ? COLLATE NOCASE
-                LIMIT 1
-                """.trimIndent(),
-                arrayOf(cand)
-            ).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    return@withContext OfflineWordRow(
-                        id = cursor.getLong(0),
-                        word = cursor.getString(1).orEmpty(),
-                        phonetic = cursor.getString(2).orEmpty(),
-                        pos = cursor.getString(3).orEmpty(),
-                        level = cursor.getString(4).orEmpty().ifBlank { "B1" },
-                        arabic = cursor.getString(5).orEmpty(),
-                        definition = cursor.getString(6).orEmpty(),
-                        example = cursor.getString(7).orEmpty()
-                    ).toDictionaryEntry()
-                }
+        db.rawQuery(
+            """
+            SELECT id, word, phonetic, pos, level, arabic, definition, example
+            FROM words
+            WHERE word = ? COLLATE NOCASE
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(cleaned)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                return@withContext OfflineWordRow(
+                    id = cursor.getLong(0),
+                    word = cursor.getString(1).orEmpty(),
+                    phonetic = cursor.getString(2).orEmpty(),
+                    pos = cursor.getString(3).orEmpty(),
+                    level = cursor.getString(4).orEmpty().ifBlank { "B1" },
+                    arabic = cursor.getString(5).orEmpty(),
+                    definition = cursor.getString(6).orEmpty(),
+                    example = cursor.getString(7).orEmpty()
+                ).toDictionaryEntry()
             }
         }
         // Also check geo_terms if user looks up a geology/geophysics term!

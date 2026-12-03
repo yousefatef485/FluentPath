@@ -86,6 +86,7 @@ import com.example.data.GeoCurriculumData
 import com.example.data.RoleplayMessage
 import com.example.data.WritingEntry
 import com.example.data.WritingEvaluation
+import com.example.ui.components.AiErrorState
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.EnglishLtrBlock
@@ -221,7 +222,6 @@ private fun VoiceConversationCoachTab(
     var autoReplyHandsFree by remember { mutableStateOf(true) }
     var isListening by remember { mutableStateOf(false) }
     var partialTranscript by remember { mutableStateOf("") }
-    var silentTypedInput by remember { mutableStateOf("") }
     var micError by remember { mutableStateOf<String?>(null) }
     var wordDrillTarget by remember { mutableStateOf<WordConfidence?>(null) }
 
@@ -246,9 +246,8 @@ private fun VoiceConversationCoachTab(
             onFinalResult = { },
             onRichResult = { rich ->
                 partialTranscript = ""
-                val autoSpeak = !settings.silentMode && autoReplyHandsFree
-                onSubmitUtterance(rich, autoSpeak) {
-                    if (!settings.silentMode && (autoReplyHandsFree || settings.continuousListeningMode) && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                onSubmitUtterance(rich, autoReplyHandsFree) {
+                    if (autoReplyHandsFree && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         startVoiceCapture()
                     }
                 }
@@ -478,61 +477,32 @@ private fun VoiceConversationCoachTab(
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
 
-        // Microphone Capture or Silent Mode Text Input
-        if (settings.silentMode) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = silentTypedInput,
-                    onValueChange = { silentTypedInput = it },
-                    placeholder = { Text("الوضع الصامت نشط: اكتب ردك بالإنجليزية…") },
-                    modifier = Modifier.weight(1f).testTag("voice_coach_silent_input")
-                )
-                Button(
-                    onClick = {
-                        val txt = silentTypedInput.trim()
-                        if (txt.isNotBlank()) {
-                            onSubmitUtterance(
-                                RichSpeechResult(transcript = txt, overallScore = 100, words = emptyList()),
-                                false,
-                                null
-                            )
-                            silentTypedInput = ""
-                        }
-                    },
-                    enabled = !loading && silentTypedInput.isNotBlank(),
-                    modifier = Modifier.height(52.dp).testTag("voice_coach_silent_send")
-                ) {
-                    if (loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
-                    else Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.cd_send_message))
-                }
-            }
-        } else {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Button(
-                    onClick = {
-                        if (isListening) {
-                            recognizer.stopListening()
-                            isListening = false
-                        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            startVoiceCapture()
-                        } else {
-                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    enabled = !loading,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .scale(pulse.value)
-                        .height(58.dp)
-                        .testTag("voice_coach_mic_button")
-                ) {
-                    if (loading) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+        // Large Animated Tap-to-Speak Microphone Button
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Button(
+                onClick = {
+                    if (isListening) {
+                        recognizer.stopListening()
+                        isListening = false
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        startVoiceCapture()
                     } else {
-                        Icon(if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic, contentDescription = stringResource(R.string.cd_start_speaking))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isListening) stringResource(R.string.voice_listening) else stringResource(R.string.voice_tap_to_speak))
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }
+                },
+                enabled = !loading,
+                shape = CircleShape,
+                modifier = Modifier
+                    .scale(pulse.value)
+                    .height(58.dp)
+                    .testTag("voice_coach_mic_button")
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+                } else {
+                    Icon(if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic, contentDescription = stringResource(R.string.cd_start_speaking))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isListening) stringResource(R.string.voice_listening) else stringResource(R.string.voice_tap_to_speak))
                 }
             }
         }
@@ -637,7 +607,16 @@ private fun RoleplayChatTab(
             }
         }
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.let { errMsg ->
+            val lastUserMsg = messages.lastOrNull { it.fromUser }?.text.orEmpty()
+            AiErrorState(
+                message = errMsg,
+                onRetry = {
+                    val toRetry = lastUserMsg.ifBlank { input }
+                    if (toRetry.isNotBlank()) onSendMessage(toRetry)
+                }
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -702,7 +681,12 @@ private fun WritingLabTab(
                 Text("Evaluate Writing")
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.let { errMsg ->
+            AiErrorState(
+                message = errMsg,
+                onRetry = { if (draft.isNotBlank()) onEvaluate(draft) }
+            )
+        }
 
         latestEval?.let { ev ->
             Card(

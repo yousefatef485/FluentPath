@@ -1,10 +1,8 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,100 +11,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
-import com.example.data.GlobalKnowledgeRepository
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-@Composable
-fun GeoSpecimenImage(
-    titleEn: String,
-    preloadedImageUrl: String = "",
-    onResolveImageUrl: (suspend (String) -> String?)? = null,
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 12.dp,
-    contentDescription: String? = null
-) {
-    val context = LocalContext.current
-    var resolvedUrl by remember(titleEn, preloadedImageUrl) {
-        mutableStateOf(preloadedImageUrl.takeIf { it.isNotBlank() })
-    }
-    var loadFailed by remember(titleEn, preloadedImageUrl) { mutableStateOf(false) }
-
-    LaunchedEffect(titleEn, preloadedImageUrl, onResolveImageUrl) {
-        if (resolvedUrl.isNullOrBlank() && onResolveImageUrl != null && titleEn.isNotBlank()) {
-            resolvedUrl = onResolveImageUrl(titleEn)?.takeIf { it.isNotBlank() }
-        }
-    }
-
-    val shape = RoundedCornerShape(cornerRadius)
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.clip(shape)
-    ) {
-        val url = resolvedUrl
-        if (!url.isNullOrBlank() && !loadFailed) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(url)
-                    .setHeader("User-Agent", GlobalKnowledgeRepository.USER_AGENT)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .memoryCachePolicy(CachePolicy.ENABLED)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = contentDescription ?: titleEn,
-                contentScale = ContentScale.Crop,
-                onError = { loadFailed = true },
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Landscape,
-                    contentDescription = contentDescription ?: titleEn,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun MineralCrystalIcon(

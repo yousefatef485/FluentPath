@@ -23,11 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,47 +63,46 @@ import com.example.data.AppSettings
 import com.example.data.CefrLevel
 import com.example.data.CurriculumData
 import com.example.data.CustomAiFeatureRow
-import com.example.data.ImmersionMood
+import com.example.data.DictionaryEntry
 import com.example.data.LessonItem
 import com.example.data.MistakeCategory
 import com.example.data.SpeechAccent
 import com.example.data.UserProgress
-import com.example.data.room.GeneratedMiniLessonEntity
 import com.example.ui.components.AccentToggleChip
 import com.example.ui.components.ArabicTextBlock
 import com.example.ui.components.AudioSpeakButton
 import com.example.ui.components.CefrBadge
+import com.example.ui.components.DailyStatsBar
 import com.example.ui.components.EnglishLtrBlock
 import com.example.ui.components.EnglishText
 import com.example.ui.components.FahhemniChipButton
+import com.example.ui.components.InteractiveReadableText
 import com.example.ui.components.LanguagePillButton
-import com.example.ui.components.LiveIconKind
-import com.example.ui.components.LiveThemeIcon
 import com.example.ui.components.PersonalNotesCard
 import com.example.ui.theme.LocalFluentTypographyConfig
 import kotlinx.coroutines.delay
-import org.json.JSONArray
 
 @Composable
 fun LearnScreen(
     progress: UserProgress,
     settings: AppSettings,
     pinnedFeatures: List<CustomAiFeatureRow>,
-    miniLessons: List<GeneratedMiniLessonEntity> = emptyList(),
-    todayListeningMinutes: Int = 0,
+    roomGrammarLessons: List<LessonItem> = emptyList(),
+    dueSrsCount: Int = 0,
     soundHaptics: SoundHapticsManager,
     onSelectLevel: (CefrLevel) -> Unit,
     onToggleAccent: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenSettings: () -> Unit,
-    onStartDailyImmersion: (ImmersionMood) -> Unit = {},
-    onOpenAudioLibrary: () -> Unit = {},
-    onOpenTranslator: () -> Unit = {},
     onOpenGeoPath: () -> Unit,
     onOpenFeatureStudio: () -> Unit,
     onOpenSmartRequest: () -> Unit = {},
-    onOpenSpecialtyPacks: () -> Unit = {},
-    onGenerateMiniLesson: () -> Unit = {},
+    onOpenCameraTranslator: () -> Unit = {},
+    onOpenDocumentTranslator: () -> Unit = {},
+    onOpenSrsReview: () -> Unit = {},
+    onOpenShadowingStudio: () -> Unit = {},
+    shadowingTrackCount: Int = 60,
+    onLookupWordOffline: suspend (String) -> DictionaryEntry? = { null },
     onRunFeature: (CustomAiFeatureRow) -> Unit,
     onSpeak: (String) -> Unit,
     onCompleteLesson: (String, Long) -> Unit,
@@ -115,10 +115,7 @@ fun LearnScreen(
     val accent = SpeechAccent.fromCode(progress.accent)
     val isAr = LocalFluentTypographyConfig.current.isArabicUi
     var openLesson by remember { mutableStateOf<LessonItem?>(null) }
-    var openMiniLesson by remember { mutableStateOf<GeneratedMiniLessonEntity?>(null) }
-    var selectedMood by remember(settings.preferredImmersionMood) {
-        mutableStateOf(ImmersionMood.fromId(settings.preferredImmersionMood))
-    }
+    var showDailyChallenge by remember { mutableStateOf(false) }
 
     if (openLesson != null) {
         LessonDetailView(
@@ -139,7 +136,11 @@ fun LearnScreen(
         return
     }
 
-    val lessons = remember(activeLevel) { CurriculumData.lessonsFor(activeLevel) }
+    val lessons = remember(activeLevel, roomGrammarLessons) {
+        val base = CurriculumData.lessonsFor(activeLevel)
+        val extra = roomGrammarLessons.filter { it.level == activeLevel }
+        (base + extra).distinctBy { it.id }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -155,25 +156,18 @@ fun LearnScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LiveThemeIcon(kind = LiveIconKind.STREAK_FLAME, size = 28.dp, contentDescription = "Streak Flame")
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "🔥 ${progress.streakDays}d · ⭐ ${progress.xp} XP",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "🔥 ${progress.streakDays}d · ⭐ ${progress.xp} XP",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -195,164 +189,97 @@ fun LearnScreen(
             }
         }
 
-        // Calm Top Hero Card: "جلسة اليوم • 4 دقائق" (Context & Dialogue Immersion)
+        // Animated Daily Stats Bar (Streak, XP, Mastered Words)
+        item {
+            DailyStatsBar(
+                streak = progress.streakDays.toInt(),
+                xp = progress.xp.toInt(),
+                wordsMastered = progress.masteredWordIds.size
+            )
+        }
+
+        // Prominent Shadowing Studio Card (60+ Tracks + Live Word Highlighting + SpeechRecognizer)
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                ),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                onClick = onOpenShadowingStudio,
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("home_daily_immersion_card")
+                    .testTag("home_shadowing_studio_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Text("🎙️", style = MaterialTheme.typography.headlineMedium)
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.daily_immersion_hero_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            text = "استوديو التظليل الصوتي · Shadowing Studio",
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        CefrBadge(level = activeLevel)
-                    }
-                    Text(
-                        text = stringResource(R.string.daily_immersion_hero_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ImmersionMood.entries.forEach { mood ->
-                            FilterChip(
-                                selected = selectedMood == mood,
-                                onClick = { selectedMood = mood },
-                                label = {
-                                    Text("${mood.emoji} ${if (isAr) mood.labelAr else mood.labelEn}")
-                                },
-                                modifier = Modifier.testTag("mood_chip_${mood.id}")
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { onStartDailyImmersion(selectedMood) },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("start_daily_immersion_btn")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.daily_immersion_cta),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            text = "${shadowingTrackCount.coerceAtLeast(60)} مقطع مترجم (غموض · يومي · جيولوجيا) مع تظليل حي وتقييم نطق",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f)
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.secondary) {
+                        Text(
+                            text = "تدرّب الآن",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
         }
 
-        // Calm Daily Progress Strip: Listening Minutes + Completed Dialogues
+        // Interactive Daily Sentence Spotlight (Tap any word for instant Room/Offline meaning + audio)
         item {
-            val goalMins = settings.dailyGoalMinutes.coerceAtLeast(4)
-            val listeningRatio = (todayListeningMinutes.toFloat() / goalMins.toFloat()).coerceIn(0f, 1f)
+            var tappedWord by remember { mutableStateOf<String?>(null) }
+            var tappedEntry by remember { mutableStateOf<DictionaryEntry?>(null) }
+            LaunchedEffect(tappedWord) {
+                tappedEntry = tappedWord?.let { onLookupWordOffline(it) }
+            }
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home_daily_progress_card")
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "✨ جملة اليوم التفاعلية (اضغط أي كلمة للترجمة الفورية)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    InteractiveReadableText(
+                        text = "The ancient rock holds many mysteries waiting for curious explorers."
+                    ) { word ->
+                        tappedWord = word
+                        onSpeak(word)
+                    }
+                    tappedWord?.let { w ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                text = "🎧 دقائق الاستماع اليوم",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "$todayListeningMinutes / $goalMins دقيقة",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "💬 المحادثات المنجزة",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${settings.completedDialoguesCount} جلسة",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary
+                                text = "🔊 $w: ${tappedEntry?.arabicMeaning ?: "اضغط «فهمني» أو استوديو التظليل لمزيد من الأمثلة"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { listeningRatio },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                    )
-                }
-            }
-        }
-
-        // Quick Access: Audio Library & Translator
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onOpenAudioLibrary,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("home_quick_audio_library_btn")
-                ) {
-                    Icon(Icons.Rounded.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.quick_audio_library), maxLines = 1)
-                }
-                FilledTonalButton(
-                    onClick = onOpenTranslator,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("home_quick_translator_btn")
-                ) {
-                    Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.quick_translator), maxLines = 1)
                 }
             }
         }
@@ -362,8 +289,8 @@ fun LearnScreen(
             Card(
                 onClick = onOpenGeoPath,
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("home_geopath_switcher_card")
@@ -379,12 +306,12 @@ fun LearnScreen(
                             text = stringResource(R.string.geopath_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = stringResource(R.string.geopath_subtitle),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
                     }
                     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary) {
@@ -399,38 +326,49 @@ fun LearnScreen(
             }
         }
 
-        // Smart Studio ("اطلب من التطبيق"), Specialty Packs & Parallel Features
+        // Prominent "✨ اطلب من التطبيق · Smart AI Studio" Card
         item {
             Card(
                 onClick = onOpenSmartRequest,
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
-                modifier = Modifier.fillMaxWidth().testTag("home_smart_request_card")
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_smart_request_card")
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LiveThemeIcon(kind = LiveIconKind.AI_COMPASS_STAR, size = 34.dp, contentDescription = "Smart Studio")
+                    Text("✨", style = MaterialTheme.typography.headlineMedium)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "اطلب من التطبيق (Smart Studio)",
+                            text = "اطلب من التطبيق · Smart AI Studio",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                         Text(
-                            text = "اطلب قصة صوتية، اختبار، خطة تعلم أو محادثة بنقرة واحدة",
+                            text = "بطاقات، اختبارات، قصص صوتية، خطط دراسة، أو أوامر فورية بصوتك أو نصك",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f)
                         )
                     }
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.tertiary) {
+                        Text(
+                            text = "اطلب الآن",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onTertiary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
 
+        // Quick Tools Launcher Row: Camera AR Translator, Document Translator, SM-2 SRS Review, Feature Studio
         item {
             Row(
                 modifier = Modifier
@@ -440,10 +378,22 @@ fun LearnScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledTonalButton(
-                    onClick = onOpenSpecialtyPacks,
-                    modifier = Modifier.testTag("home_specialty_packs_btn")
+                    onClick = onOpenSrsReview,
+                    modifier = Modifier.testTag("home_open_srs_btn")
                 ) {
-                    Text("📦 حزم التخصصات")
+                    Text("🧠 مراجعة SRS ($dueSrsCount)")
+                }
+                FilledTonalButton(
+                    onClick = onOpenCameraTranslator,
+                    modifier = Modifier.testTag("home_open_cam_trans_btn")
+                ) {
+                    Text("📷 مترجم الكاميرا AR")
+                }
+                FilledTonalButton(
+                    onClick = onOpenDocumentTranslator,
+                    modifier = Modifier.testTag("home_open_doc_trans_btn")
+                ) {
+                    Text("📄 مترجم الملفات")
                 }
                 FilledTonalButton(
                     onClick = onOpenFeatureStudio,
@@ -464,36 +414,41 @@ fun LearnScreen(
             }
         }
 
-        // Error-Based AI Remedial Mini-Lessons
+        // 3-Minute Daily Challenge Card
         item {
             Card(
+                onClick = { showDailyChallenge = true },
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_daily_challenge_card")
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("🩺 دروس علاجية لنقاط ضعفك", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("يولّد الذكاء الاصطناعي درساً وقصة قصيرة بناءً على أخطائك", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        FilledTonalButton(onClick = onGenerateMiniLesson, modifier = Modifier.testTag("generate_mini_lesson_btn")) {
-                            Text("توليد درس")
-                        }
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "⚡ ${stringResource(R.string.daily_challenge_title)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.daily_challenge_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    miniLessons.take(3).forEach { ml ->
-                        OutlinedButton(
-                            onClick = { openMiniLesson = ml },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("📖 ${ml.titleAr} (${ml.level})", maxLines = 1)
-                        }
-                    }
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -566,55 +521,17 @@ fun LearnScreen(
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 
-    openMiniLesson?.let { ml ->
-        val questions = remember(ml.id) {
-            runCatching {
-                val arr = JSONArray(ml.questionsJson)
-                (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    val optsArr = o.optJSONArray("options") ?: JSONArray()
-                    val opts = (0 until optsArr.length()).map { j -> optsArr.getString(j) }
-                    Triple(o.optString("question"), opts, o.optInt("answerIndex", 0))
-                }
-            }.getOrDefault(emptyList())
-        }
-        AlertDialog(
-            onDismissRequest = { openMiniLesson = null },
-            title = { Text("🩺 ${ml.titleAr}") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        EnglishText(ml.storyEn, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        AudioSpeakButton(speaking = false, onClick = { onSpeak(ml.storyEn) })
-                    }
-                    ArabicTextBlock(ml.storyAr, color = MaterialTheme.colorScheme.primary)
-                    questions.forEach { (q, opts, ans) ->
-                        var picked by remember(q) { mutableStateOf<Int?>(null) }
-                        EnglishText(q, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        opts.forEachIndexed { idx, opt ->
-                            val mark = when {
-                                picked == null -> ""
-                                idx == ans -> "✅ "
-                                picked == idx -> "❌ "
-                                else -> ""
-                            }
-                            OutlinedButton(
-                                onClick = { if (picked == null) picked = idx },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("$mark$opt") }
-                        }
-                    }
-                }
+    if (showDailyChallenge) {
+        DailyChallengeDialog(
+            level = activeLevel,
+            sfxEnabled = settings.sfxEnabled,
+            soundHaptics = soundHaptics,
+            onComplete = { xp ->
+                onAwardDailyChallengeXp(xp)
+                showDailyChallenge = false
             },
-            confirmButton = {
-                Button(onClick = {
-                    onAwardDailyChallengeXp(25L)
-                    openMiniLesson = null
-                }) { Text("إنهاء (+25 XP)") }
-            },
-            dismissButton = {
-                TextButton(onClick = { openMiniLesson = null }) { Text(stringResource(R.string.close)) }
-            }
+            onLogMistake = onLogMistake,
+            onDismiss = { showDailyChallenge = false }
         )
     }
 }
@@ -885,4 +802,103 @@ private fun LessonDetailView(
 
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun DailyChallengeDialog(
+    level: CefrLevel,
+    sfxEnabled: Boolean,
+    soundHaptics: SoundHapticsManager,
+    onComplete: (Long) -> Unit,
+    onLogMistake: (MistakeCategory) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val view = LocalView.current
+    val questions = remember(level) {
+        val pool = CurriculumData.lessonsFor(level).flatMap { it.quiz } +
+            CurriculumData.lessons.flatMap { it.quiz }
+        pool.distinctBy { it.question }.shuffled().take(5)
+    }
+    var secondsLeft by remember { mutableIntStateOf(180) }
+    var index by remember { mutableIntStateOf(0) }
+    var score by remember { mutableIntStateOf(0) }
+    var combo by remember { mutableIntStateOf(0) }
+    var finished by remember { mutableStateOf(false) }
+
+    LaunchedEffect(finished) {
+        while (!finished && secondsLeft > 0) {
+            delay(1000)
+            secondsLeft--
+        }
+        if (secondsLeft == 0) finished = true
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("⚡ ${stringResource(R.string.daily_challenge_title)}", style = MaterialTheme.typography.titleMedium)
+                Text("${secondsLeft / 60}:%02d".format(secondsLeft % 60), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        text = {
+            val q = questions.getOrNull(index)
+            if (finished || q == null) {
+                val earnedXp = (score * 12L + combo * 5L).coerceAtLeast(10L)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🎉 النتيجة: $score / ${questions.size}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("مكافأة التحدي: +$earnedXp XP", color = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinearProgressIndicator(
+                        progress = { (index + 1f) / questions.size.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text("Combo x$combo · Q ${index + 1}/${questions.size}", style = MaterialTheme.typography.labelMedium)
+                    }
+                    EnglishText(q.question, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    q.options.forEachIndexed { optIdx, opt ->
+                        OutlinedButton(
+                            onClick = {
+                                if (optIdx == q.answerIndex) {
+                                    score++
+                                    combo++
+                                    soundHaptics.playCorrect(sfxEnabled, view)
+                                } else {
+                                    combo = 0
+                                    soundHaptics.playError(sfxEnabled, view)
+                                    onLogMistake(MistakeCategory.VOCABULARY)
+                                }
+                                if (index + 1 < questions.size) index++ else {
+                                    finished = true
+                                    soundHaptics.playCelebration(sfxEnabled, view)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text(opt) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (finished) {
+                val earnedXp = (score * 12L + combo * 5L).coerceAtLeast(10L)
+                Button(onClick = { onComplete(earnedXp) }) {
+                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("+$earnedXp XP")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
 }
