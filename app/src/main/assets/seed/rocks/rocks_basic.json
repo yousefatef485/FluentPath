@@ -1,0 +1,62 @@
+[
+  {
+    "nameEn": "Granite",
+    "nameAr": "جرانيت",
+    "type": "igneous",
+    "descriptionEn": "Coarse-grained intrusive igneous rock.",
+    "descriptionAr": "صخر ناري جوفي خشن الحبيبات.",
+    "formationProcess": "Slow cooling of magma underground.",
+    "mineralComposition": "Quartz, feldspar, mica",
+    "commonUses": "Construction, countertops",
+    "hardness": "6–7 Mohs",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Granite_Igneous_Rock_200.jpg/480px-Granite_Igneous_Rock_200.jpg"
+  },
+  {
+    "nameEn": "Basalt",
+    "nameAr": "بازلت",
+    "type": "igneous",
+    "descriptionEn": "Fine-grained volcanic rock.",
+    "descriptionAr": "صخر بركاني دقيق الحبيبات.",
+    "formationProcess": "Rapid cooling of lava at surface.",
+    "mineralComposition": "Plagioclase, pyroxene",
+    "commonUses": "Road aggregate",
+    "hardness": "6 Mohs",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Basalt_columns.jpg/480px-Basalt_columns.jpg"
+  },
+  {
+    "nameEn": "Limestone",
+    "nameAr": "حجر جيري",
+    "type": "sedimentary",
+    "descriptionEn": "Sedimentary rock composed of calcium carbonate.",
+    "descriptionAr": "صخر رسوبي يتكون من كربونات الكالسيوم.",
+    "formationProcess": "Accumulation of shells and marine sediments.",
+    "mineralComposition": "Calcite",
+    "commonUses": "Cement, building",
+    "hardness": "3 Mohs",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Limestone_%28Karst%29.jpg/480px-Limestone_%28Karst%29.jpg"
+  },
+  {
+    "nameEn": "Marble",
+    "nameAr": "رخام",
+    "type": "metamorphic",
+    "descriptionEn": "Metamorphosed limestone.",
+    "descriptionAr": "حجر جيري متحول.",
+    "formationProcess": "Heat and pressure on limestone.",
+    "mineralComposition": "Calcite, dolomite",
+    "commonUses": "Sculpture, flooring",
+    "hardness": "3–4 Mohs",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Marble_railway_station.jpg/480px-Marble_railway_station.jpg"
+  },
+  {
+    "nameEn": "Sandstone",
+    "nameAr": "حجر رملي",
+    "type": "sedimentary",
+    "descriptionEn": "Clastic sedimentary rock of sand grains.",
+    "descriptionAr": "صخر رسوبي فتاتي من حبيبات الرمل.",
+    "formationProcess": "Compaction of sand deposits.",
+    "mineralComposition": "Quartz, feldspar",
+    "commonUses": "Building, glass making",
+    "hardness": "6–7 Mohs",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Sandstone_USA.jpg/480px-Sandstone_USA.jpg"
+  }
+]

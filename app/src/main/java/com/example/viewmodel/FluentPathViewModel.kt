@@ -71,6 +71,7 @@ import com.example.data.local.CurriculumLocalRepository
 import com.example.data.local.GrammarLessonEntity
 import com.example.data.local.IdiomEntity
 import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
+import com.example.data.local.SeedDataLoader
 import com.example.data.local.VocabularyEntity
 import com.example.data.room.BookEntity
 import com.example.data.room.CachedGeoMineralEntity
@@ -291,6 +292,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(vmExceptionHandler) {
             CurriculumAssetsImporter.ensureSeeded(application, roomDb)
             CurriculumDatabaseSeeder.seedIfNeeded(application, roomDb, settingsStore)
+            SeedDataLoader(application, roomDb).loadIfNeeded()
         }
         viewModelScope.launch(vmExceptionHandler) {
             RemoteConfigManager.fetchAndActivate()

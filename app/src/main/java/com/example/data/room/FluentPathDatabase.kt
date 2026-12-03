@@ -11,6 +11,16 @@ import com.example.data.local.GrammarLessonEntity
 import com.example.data.local.IdiomEntity
 import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
 import com.example.data.local.VocabularyEntity
+import com.example.data.local.dao.MineralDao
+import com.example.data.local.dao.RockDao
+import com.example.data.local.dao.SentenceDao
+import com.example.data.local.dao.WordDao
+import com.example.data.local.entity.CurriculumEntity
+import com.example.data.local.entity.MineralEntity
+import com.example.data.local.entity.RockEntity
+import com.example.data.local.entity.SentenceEntity
+import com.example.data.local.entity.WordEntity
+import com.example.data.local.entity.WordFtsEntity
 
 @Database(
     entities = [
@@ -34,9 +44,15 @@ import com.example.data.local.VocabularyEntity
         CachedGeoRockEntity::class,
         CachedGeoMineralEntity::class,
         CachedGeoImageEntity::class,
-        CachedGlobalBookEntity::class
+        CachedGlobalBookEntity::class,
+        WordEntity::class,
+        SentenceEntity::class,
+        RockEntity::class,
+        MineralEntity::class,
+        CurriculumEntity::class,
+        WordFtsEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class FluentPathDatabase : RoomDatabase() {
@@ -46,6 +62,11 @@ abstract class FluentPathDatabase : RoomDatabase() {
     abstract fun booksDao(): BooksDao
     abstract fun aiCreationsDao(): AiCreationsDao
     abstract fun globalCacheDao(): GlobalCacheDao
+    abstract fun wordDao(): WordDao
+    abstract fun sentenceDao(): SentenceDao
+    abstract fun rockDao(): RockDao
+    abstract fun mineralDao(): MineralDao
+    abstract fun seedCurriculumDao(): com.example.data.local.dao.CurriculumDao
 
     companion object {
         @Volatile
@@ -229,6 +250,146 @@ abstract class FluentPathDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `words` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `english` TEXT NOT NULL,
+                        `arabic` TEXT NOT NULL,
+                        `phonetic` TEXT,
+                        `partOfSpeech` TEXT,
+                        `cefrLevel` TEXT NOT NULL,
+                        `definitionEn` TEXT,
+                        `definitionAr` TEXT,
+                        `exampleEn` TEXT,
+                        `exampleAr` TEXT,
+                        `audioUrl` TEXT,
+                        `category` TEXT,
+                        `tags` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_words_english` ON `words` (`english`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_words_cefrLevel` ON `words` (`cefrLevel`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_words_category` ON `words` (`category`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sentences` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `english` TEXT NOT NULL,
+                        `arabic` TEXT NOT NULL,
+                        `cefrLevel` TEXT NOT NULL,
+                        `category` TEXT,
+                        `audioUrl` TEXT,
+                        `notesAr` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sentences_cefrLevel` ON `sentences` (`cefrLevel`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sentences_category` ON `sentences` (`category`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `rocks` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nameEn` TEXT NOT NULL,
+                        `nameAr` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `descriptionEn` TEXT,
+                        `descriptionAr` TEXT,
+                        `formationProcess` TEXT,
+                        `mineralComposition` TEXT,
+                        `commonUses` TEXT,
+                        `hardness` TEXT,
+                        `imageUrl` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_rocks_type` ON `rocks` (`type`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_rocks_nameEn` ON `rocks` (`nameEn`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `minerals` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nameEn` TEXT NOT NULL,
+                        `nameAr` TEXT NOT NULL,
+                        `chemicalFormula` TEXT,
+                        `hardnessMohs` REAL,
+                        `color` TEXT,
+                        `luster` TEXT,
+                        `cleavage` TEXT,
+                        `descriptionEn` TEXT,
+                        `descriptionAr` TEXT,
+                        `commonUses` TEXT,
+                        `imageUrl` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_minerals_nameEn` ON `minerals` (`nameEn`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_minerals_hardnessMohs` ON `minerals` (`hardnessMohs`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `curriculum` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `level` TEXT NOT NULL,
+                        `topic` TEXT NOT NULL,
+                        `titleEn` TEXT NOT NULL,
+                        `titleAr` TEXT NOT NULL,
+                        `contentEn` TEXT,
+                        `contentAr` TEXT,
+                        `orderIndex` INTEGER NOT NULL,
+                        `isGeoscience` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_curriculum_level` ON `curriculum` (`level`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_curriculum_topic` ON `curriculum` (`topic`)")
+
+                db.execSQL(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS `words_fts` USING FTS4(
+                        `english` TEXT NOT NULL,
+                        `arabic` TEXT NOT NULL,
+                        `definitionEn` TEXT,
+                        `definitionAr` TEXT,
+                        content=`words`
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS `words_fts_ai` AFTER INSERT ON `words` BEGIN
+                        INSERT INTO `words_fts`(`rowid`, `english`, `arabic`, `definitionEn`, `definitionAr`)
+                        VALUES (new.`id`, new.`english`, new.`arabic`, new.`definitionEn`, new.`definitionAr`);
+                    END
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS `words_fts_ad` AFTER DELETE ON `words` BEGIN
+                        INSERT INTO `words_fts`(`words_fts`, `rowid`, `english`, `arabic`, `definitionEn`, `definitionAr`)
+                        VALUES ('delete', old.`id`, old.`english`, old.`arabic`, old.`definitionEn`, old.`definitionAr`);
+                    END
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS `words_fts_au` AFTER UPDATE ON `words` BEGIN
+                        INSERT INTO `words_fts`(`words_fts`, `rowid`, `english`, `arabic`, `definitionEn`, `definitionAr`)
+                        VALUES ('delete', old.`id`, old.`english`, old.`arabic`, old.`definitionEn`, old.`definitionAr`);
+                        INSERT INTO `words_fts`(`rowid`, `english`, `arabic`, `definitionEn`, `definitionAr`)
+                        VALUES (new.`id`, new.`english`, new.`arabic`, new.`definitionEn`, new.`definitionAr`);
+                    END
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): FluentPathDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -236,7 +397,7 @@ abstract class FluentPathDatabase : RoomDatabase() {
                     FluentPathDatabase::class.java,
                     "fluentpath_room_v1.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

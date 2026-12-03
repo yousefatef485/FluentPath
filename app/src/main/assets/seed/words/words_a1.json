@@ -1,0 +1,62 @@
+[
+  {
+    "english": "water",
+    "arabic": "ماء",
+    "phonetic": "/ˈwɔː.tər/",
+    "partOfSpeech": "noun",
+    "cefrLevel": "A1",
+    "definitionEn": "clear liquid essential for life",
+    "definitionAr": "سائل شفاف أساسي للحياة",
+    "exampleEn": "I drink water every morning.",
+    "exampleAr": "أشرب الماء كل صباح.",
+    "category": "daily"
+  },
+  {
+    "english": "rock",
+    "arabic": "صخرة",
+    "phonetic": "/rɒk/",
+    "partOfSpeech": "noun",
+    "cefrLevel": "A1",
+    "definitionEn": "hard natural material of the earth",
+    "definitionAr": "مادة طبيعية صلبة من الأرض",
+    "exampleEn": "The rock is heavy.",
+    "exampleAr": "الصخرة ثقيلة.",
+    "category": "geology"
+  },
+  {
+    "english": "mineral",
+    "arabic": "معدن",
+    "phonetic": "/ˈmɪn.ər.əl/",
+    "partOfSpeech": "noun",
+    "cefrLevel": "A1",
+    "definitionEn": "solid natural inorganic substance",
+    "definitionAr": "مادة صلبة طبيعية غير عضوية",
+    "exampleEn": "Quartz is a common mineral.",
+    "exampleAr": "الكوارتز معدن شائع.",
+    "category": "geology"
+  },
+  {
+    "english": "earth",
+    "arabic": "أرض",
+    "phonetic": "/ɜːθ/",
+    "partOfSpeech": "noun",
+    "cefrLevel": "A1",
+    "definitionEn": "our planet",
+    "definitionAr": "كوكبنا",
+    "exampleEn": "The earth is round.",
+    "exampleAr": "الأرض كروية.",
+    "category": "nature"
+  },
+  {
+    "english": "stone",
+    "arabic": "حجر",
+    "phonetic": "/stəʊn/",
+    "partOfSpeech": "noun",
+    "cefrLevel": "A1",
+    "definitionEn": "small piece of rock",
+    "definitionAr": "قطعة صغيرة من الصخر",
+    "exampleEn": "He threw a stone.",
+    "exampleAr": "ألقى حجراً.",
+    "category": "geology"
+  }
+]

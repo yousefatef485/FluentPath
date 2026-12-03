@@ -1,0 +1,67 @@
+[
+  {
+    "nameEn": "Quartz",
+    "nameAr": "كوارتز",
+    "chemicalFormula": "SiO₂",
+    "hardnessMohs": 7.0,
+    "color": "colorless to many",
+    "luster": "vitreous",
+    "cleavage": "poor",
+    "descriptionEn": "Silicon dioxide mineral.",
+    "descriptionAr": "معدن ثاني أكسيد السيليكون.",
+    "commonUses": "Watches, electronics, glass",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Quartz%2C_Varity_Rock_Crystal.jpg/480px-Quartz%2C_Varity_Rock_Crystal.jpg"
+  },
+  {
+    "nameEn": "Calcite",
+    "nameAr": "كالسيت",
+    "chemicalFormula": "CaCO₃",
+    "hardnessMohs": 3.0,
+    "color": "white, colorless",
+    "luster": "vitreous to pearly",
+    "cleavage": "perfect rhombohedral",
+    "descriptionEn": "Calcium carbonate mineral.",
+    "descriptionAr": "معدن كربونات الكالسيوم.",
+    "commonUses": "Cement, lime",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Calcite_-_Cerro_Gordo%2C_Spain.jpg/480px-Calcite_-_Cerro_Gordo%2C_Spain.jpg"
+  },
+  {
+    "nameEn": "Feldspar",
+    "nameAr": "فلسبار",
+    "chemicalFormula": "KAlSi₃O₈",
+    "hardnessMohs": 6.0,
+    "color": "pink, white, gray",
+    "luster": "vitreous",
+    "cleavage": "two directions at 90°",
+    "descriptionEn": "Group of rock-forming minerals.",
+    "descriptionAr": "مجموعة معادن مكوّنة للصخور.",
+    "commonUses": "Ceramics, glass",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Feldspar_group.jpg/480px-Feldspar_group.jpg"
+  },
+  {
+    "nameEn": "Mica",
+    "nameAr": "ميكا",
+    "chemicalFormula": "KAl₂(AlSi₃O₁₀)(OH)₂",
+    "hardnessMohs": 2.5,
+    "color": "silver, brown, black",
+    "luster": "pearly",
+    "cleavage": "perfect basal",
+    "descriptionEn": "Sheet silicate mineral.",
+    "descriptionAr": "معدن سيليكات صفائحي.",
+    "commonUses": "Electrical insulators, cosmetics",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Mica.jpg/480px-Mica.jpg"
+  },
+  {
+    "nameEn": "Hematite",
+    "nameAr": "هيماتيت",
+    "chemicalFormula": "Fe₂O₃",
+    "hardnessMohs": 6.0,
+    "color": "black to steel-gray",
+    "luster": "metallic to earthy",
+    "cleavage": "none",
+    "descriptionEn": "Iron oxide mineral.",
+    "descriptionAr": "معدن أكسيد الحديد.",
+    "commonUses": "Iron ore, pigments",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Hematite.jpg/480px-Hematite.jpg"
+  }
+]
