@@ -91,6 +91,8 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-config-ktx")
     implementation(\"com.google.firebase:firebase-config-ktx:22.1.0\")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
