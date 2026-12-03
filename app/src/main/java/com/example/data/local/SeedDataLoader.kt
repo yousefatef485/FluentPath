@@ -1,11 +1,11 @@
 package com.example.data.local
 
 import android.content.Context
-import com.example.data.local.entity.CurriculumEntity
-import com.example.data.local.entity.MineralEntity
-import com.example.data.local.entity.RockEntity
-import com.example.data.local.entity.SentenceEntity
-import com.example.data.local.entity.WordEntity
+import com.example.data.room.entity.CurriculumEntity
+import com.example.data.room.entity.MineralEntity
+import com.example.data.room.entity.RockEntity
+import com.example.data.room.entity.SentenceEntity
+import com.example.data.room.entity.WordEntity
 import com.example.data.room.FluentPathDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

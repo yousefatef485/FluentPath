@@ -11,16 +11,16 @@ import com.example.data.local.GrammarLessonEntity
 import com.example.data.local.IdiomEntity
 import com.example.data.local.RoleplayScenarioEntity as LocalRoleplayScenarioEntity
 import com.example.data.local.VocabularyEntity
-import com.example.data.local.dao.MineralDao
-import com.example.data.local.dao.RockDao
-import com.example.data.local.dao.SentenceDao
-import com.example.data.local.dao.WordDao
-import com.example.data.local.entity.CurriculumEntity
-import com.example.data.local.entity.MineralEntity
-import com.example.data.local.entity.RockEntity
-import com.example.data.local.entity.SentenceEntity
-import com.example.data.local.entity.WordEntity
-import com.example.data.local.entity.WordFtsEntity
+import com.example.data.room.dao.MineralDao
+import com.example.data.room.dao.RockDao
+import com.example.data.room.dao.SentenceDao
+import com.example.data.room.dao.WordDao
+import com.example.data.room.entity.CurriculumEntity
+import com.example.data.room.entity.MineralEntity
+import com.example.data.room.entity.RockEntity
+import com.example.data.room.entity.SentenceEntity
+import com.example.data.room.entity.WordEntity
+import com.example.data.room.entity.WordFtsEntity
 
 @Database(
     entities = [
@@ -66,7 +66,7 @@ abstract class FluentPathDatabase : RoomDatabase() {
     abstract fun sentenceDao(): SentenceDao
     abstract fun rockDao(): RockDao
     abstract fun mineralDao(): MineralDao
-    abstract fun seedCurriculumDao(): com.example.data.local.dao.CurriculumDao
+    abstract fun seedCurriculumDao(): com.example.data.room.dao.CurriculumDao
 
     companion object {
         @Volatile
