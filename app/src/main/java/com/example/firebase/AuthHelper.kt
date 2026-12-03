@@ -29,6 +29,22 @@ import kotlinx.coroutines.withContext
 
 private const val AUTH_TAG = "Auth"
 
+/** Returns [FirebaseAuth] when Firebase is initialised, or null instead of throwing. */
+fun safeFirebaseAuth(): FirebaseAuth? = try {
+    Firebase.auth
+} catch (e: Exception) {
+    Log.w(AUTH_TAG, "FirebaseAuth is unavailable: ${e.message}")
+    null
+}
+
+/** Reads the google-services generated OAuth web client id, or null when missing. */
+fun resolveDefaultWebClientId(context: Context): String? = try {
+    context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+} catch (e: Exception) {
+    Log.w(AUTH_TAG, "default_web_client_id is unavailable: ${e.message}")
+    null
+}
+
 fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     val listener = FirebaseAuth.AuthStateListener { auth ->
         trySend(auth.currentUser)

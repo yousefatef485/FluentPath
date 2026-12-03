@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CutCornerShape
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -111,6 +114,34 @@ enum class AppShapeTheme(
 }
 
 val LocalAppShapeTheme = compositionLocalOf { AppShapeTheme.CLASSIC }
+
+/** Backwards-compatible alias used by screens that read the active shape theme. */
+val LocalShapeTheme = LocalAppShapeTheme
+
+/** Central access point for the shape tokens of each [AppShapeTheme]. */
+object AppShapeThemeEngine {
+    fun shapesFor(theme: AppShapeTheme): Shapes = theme.resolveShapes()
+}
+
+/**
+ * Themed card container: applies the active [AppShapeTheme] geometry, surface color and
+ * a soft elevation so every card in the app stays visually consistent.
+ */
+@Composable
+fun AppThemedCard(
+    modifier: Modifier = Modifier,
+    shapeTheme: AppShapeTheme = LocalShapeTheme.current,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = shapeTheme.resolveShapes().large,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
+    ) {
+        Column(content = content)
+    }
+}
 
 /**
  * 3-layer realistic 3D elevation shadow + soft ambient contact shadow + top specular glass rim.
