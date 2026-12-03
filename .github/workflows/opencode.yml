@@ -30,3 +30,4 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         with:
           model: openrouter/deepseek/deepseek-chat-v3-0324:free
+          mentions: "@opencode,/opencode,/oc"
