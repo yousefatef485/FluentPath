@@ -38,7 +38,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.w(TAG, "No debug token found in Intent extra.")
             }
 
-        // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+//         // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
         // Disabled invalid AppCheck provider: DebugAppCheckProviderFactory.getInstance()
             )
         // Disabled invalid AppCheck provider: Log.d(TAG, "DebugAppCheckProviderFactory installed.")
@@ -51,7 +51,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             if (resId != 0) {
         // Disabled invalid AppCheck provider: val siteKey = context.getString(resId)
         // Disabled invalid AppCheck provider: if (siteKey.isNotBlank()) {
-        // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+//         // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
         // Disabled invalid AppCheck provider: RecaptchaAppCheckProviderFactory.getInstance(siteKey)
                     )
         // Disabled invalid AppCheck provider: Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
