@@ -14,7 +14,6 @@
 
     <!-- Auth & Common -->
     <string name="sign_in_with_google">Continue with Google</string>
-    <string name="continue_as_guest">Continue as Guest</string>
     <string name="sign_out">Sign Out</string>
     <string name="settings_title">Settings</string>
     <string name="close">Close</string>
@@ -249,6 +248,4 @@
     <string name="telegram_study_report">Periodic Study Digest (WorkManager)</string>
     <string name="telegram_version_check">Check App Release Updates on Launch</string>
     <string name="telegram_send_backup_now">Send My Report &amp; Backup Now</string>
-    <string name="widget_description">FluentPath Daily English Learning Widget</string>
-    <string name="default_web_client_id" translatable="false">676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com</string>
 </resources>

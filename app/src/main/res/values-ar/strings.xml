@@ -14,7 +14,6 @@
 
     <!-- Auth & Common -->
     <string name="sign_in_with_google">المتابعة باستخدام Google</string>
-    <string name="continue_as_guest">المتابعة كضيف</string>
     <string name="sign_out">تسجيل الخروج</string>
     <string name="settings_title">الإعدادات</string>
     <string name="close">إغلاق</string>
@@ -249,5 +248,4 @@
     <string name="telegram_study_report">تقرير المذاكرة الدوري (تلقائي)</string>
     <string name="telegram_version_check">فحص تحديثات التطبيق عند التشغيل</string>
     <string name="telegram_send_backup_now">أرسل تقريري ونسختي الاحتياطية الآن</string>
-    <string name="default_web_client_id" translatable="false">676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com</string>
 </resources>

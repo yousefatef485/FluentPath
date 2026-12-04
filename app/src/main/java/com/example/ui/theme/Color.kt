@@ -254,7 +254,6 @@ val CyberNeonScheme = darkColorScheme(
 )
 
 // Semantic Helper Colors (Syntax Color-Coder, Pronunciation Chips, GeoPath Badges)
-val MutedGray = Color(0xFF64748B)
 val SuccessGreen = Color(0xFF16A34A)
 val SuccessGreenBg = Color(0xFFDCFCE7)
 val WarningAmber = Color(0xFFD97706)

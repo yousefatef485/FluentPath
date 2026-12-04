@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.data.AiTutorRepository
 import com.example.data.AppSettingsStore
 import com.example.data.OfflineDictionaryHelper
 import com.example.data.YouTubeFeedParser
