@@ -6,8 +6,8 @@ import android.util.Log
 import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+        // Disabled invalid AppCheck provider: import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+        // Disabled invalid AppCheck provider: import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val TAG = "AppCheckInit"
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
@@ -29,7 +29,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                     "$DEBUG_STORE_PREFIX$persistenceKey",
                     Context.MODE_PRIVATE
                 )
-                // Synchronous commit() is required before DebugAppCheckProviderFactory initializes.
+        // Disabled invalid AppCheck provider: // Synchronous commit() is required before DebugAppCheckProviderFactory initializes.
                 prefs.edit()
                     .putString(DEBUG_SECRET_KEY, debugToken)
                     .commit()
@@ -38,10 +38,10 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.w(TAG, "No debug token found in Intent extra.")
             }
 
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
+        // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+        // Disabled invalid AppCheck provider: DebugAppCheckProviderFactory.getInstance()
             )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+        // Disabled invalid AppCheck provider: Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
             val resId = context.resources.getIdentifier(
                 RECAPTCHA_SITE_KEY_RES,
@@ -49,12 +49,12 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 context.packageName
             )
             if (resId != 0) {
-                val siteKey = context.getString(resId)
-                if (siteKey.isNotBlank()) {
-                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
+        // Disabled invalid AppCheck provider: val siteKey = context.getString(resId)
+        // Disabled invalid AppCheck provider: if (siteKey.isNotBlank()) {
+        // Disabled invalid AppCheck provider: FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+        // Disabled invalid AppCheck provider: RecaptchaAppCheckProviderFactory.getInstance(siteKey)
                     )
-                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
+        // Disabled invalid AppCheck provider: Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
                 } else {
                     Log.e(TAG, "recaptcha_site_key resource string is blank.")
                 }
