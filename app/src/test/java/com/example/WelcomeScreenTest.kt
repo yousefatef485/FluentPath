@@ -8,8 +8,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppSettings
-import com.example.firebase.resolveDefaultWebClientId
-import com.example.firebase.safeFirebaseAuth
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.FluentPathTheme
 import org.junit.Assert.assertTrue

@@ -13,7 +13,6 @@ import com.example.audio.SoundHapticsManager
 import com.example.data.AppSettings
 import com.example.data.CefrLevel
 import com.example.data.DictionaryEntry
-import com.example.data.GeminiRepository
 import com.example.data.ImmersionMood
 import com.example.data.ImmersionSessionGenerator
 import com.example.data.MicroChatMessage

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - offline-clean-refactor
   workflow_dispatch:
 
 permissions:
@@ -57,7 +58,6 @@ jobs:
               -dname "CN=FluentPath"
           fi
 
-          # Extract SHA-1 & SHA-256 so the user can add them to Firebase Console once
           FINGERPRINTS=$(keytool -list -v \
             -keystore "$KEYSTORE_FILE" \
             -alias "$KEY_ALIAS" \
@@ -68,13 +68,11 @@ jobs:
           SHA256_LINE=$(echo "$FINGERPRINTS" | grep "SHA256:" | head -n 1 | awk '{print $2}')
 
           echo "================================================================"
-          echo "🔐 FluentPath Release Keystore Fingerprints (Add to Firebase):"
           echo "SHA-1   : ${SHA1_LINE}"
           echo "SHA-256 : ${SHA256_LINE}"
           echo "================================================================"
 
           {
-            echo "### 🔐 Release Keystore Fingerprints (Firebase Console)"
             echo "- **SHA-1:** \`${SHA1_LINE}\`"
             echo "- **SHA-256:** \`${SHA256_LINE}\`"
           } >> "$GITHUB_STEP_SUMMARY"

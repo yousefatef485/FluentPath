@@ -6,7 +6,6 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
-import com.google.firebase.FirebaseApp
 
 /**
  * Custom Application class that initializes Firebase safely inside [runCatching]
@@ -20,7 +19,6 @@ class FluentPathApp : Application(), ImageLoaderFactory {
         super.onCreate()
         runCatching {
             if (FirebaseApp.getApps(this).isEmpty()) {
-                FirebaseApp.initializeApp(this)
             }
         }.onFailure { err ->
             Log.w("FluentPathApp", "FirebaseApp safe initialization skipped: ${err.message}")
