@@ -5,55 +5,6 @@ import androidx.room.PrimaryKey
 import kotlin.math.max
 import kotlin.math.roundToLong
 
-@Entity(tableName = "curriculum_vocab")
-data class CurriculumVocabEntity(
-    @PrimaryKey val id: String,
-    val word: String,
-    val phonetic: String,
-    val pos: String,
-    val level: String,
-    val domain: String,
-    val arabic: String,
-    val definitionEn: String,
-    val exampleEn: String,
-    val exampleAr: String,
-    val source: String = "built_in"
-)
-
-@Entity(tableName = "curriculum_lessons")
-data class CurriculumLessonEntity(
-    @PrimaryKey val id: String,
-    val level: String,
-    val titleEn: String,
-    val titleAr: String,
-    val explanationAr: String,
-    val examplesJson: String,
-    val quizQuestion: String,
-    val quizOptionsJson: String,
-    val quizAnswerIndex: Int,
-    val completed: Boolean = false
-)
-
-@Entity(tableName = "roleplay_scenarios")
-data class RoleplayScenarioEntity(
-    @PrimaryKey val id: String,
-    val category: String,
-    val level: String,
-    val titleEn: String,
-    val titleAr: String,
-    val starterPrompt: String
-)
-
-@Entity(tableName = "idioms_phrasal")
-data class IdiomPhrasalEntity(
-    @PrimaryKey val id: String,
-    val type: String,
-    val phrase: String,
-    val meaningEn: String,
-    val meaningAr: String,
-    val example: String
-)
-
 @Entity(tableName = "srs_reviews")
 data class SpacedRepetitionEntity(
     @PrimaryKey val wordId: String,
@@ -116,42 +67,6 @@ object Sm2Algorithm {
     }
 }
 
-@Entity(tableName = "books")
-data class BookEntity(
-    @PrimaryKey val id: String,
-    val title: String,
-    val arabicTitle: String,
-    val description: String,
-    val source: String = "built_in", // built_in, cloud, imported
-    val totalChapters: Int = 1,
-    val isBuiltIn: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-@Entity(tableName = "book_chapters")
-data class BookChapterEntity(
-    @PrimaryKey val id: String,
-    val bookId: String,
-    val chapterIndex: Int,
-    val level: String = "B1",
-    val title: String,
-    val arabicTitle: String = "",
-    val contentEn: String,
-    val contentAr: String = "",
-    val keyWordsJson: String = "[]"
-)
-
-@Entity(tableName = "book_bookmarks")
-data class BookBookmarkEntity(
-    @PrimaryKey val id: String,
-    val bookId: String,
-    val chapterIndex: Int,
-    val pageIndex: Int,
-    val snippet: String,
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
-)
-
 @Entity(tableName = "generated_mini_lessons")
 data class GeneratedMiniLessonEntity(
     @PrimaryKey val id: String,
@@ -163,18 +78,6 @@ data class GeneratedMiniLessonEntity(
     val storyAr: String,
     val questionsJson: String,
     val completedScore: Int = -1,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-@Entity(tableName = "saved_ai_creations")
-data class SavedAiCreationEntity(
-    @PrimaryKey val id: String,
-    val actionType: String, // CUSTOM_FLASHCARDS, INTERACTIVE_QUIZ, AUDIO_STORY, STUDY_PLAN, ROLEPLAY_SCENARIO
-    val prompt: String,
-    val titleAr: String,
-    val titleEn: String,
-    val payloadJson: String,
-    val checklistProgressJson: String = "[]",
     val createdAt: Long = System.currentTimeMillis()
 )
 

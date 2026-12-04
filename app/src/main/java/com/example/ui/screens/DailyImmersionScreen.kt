@@ -341,7 +341,7 @@ private fun StageOneContextListenRead(
 
     // Gentle auto-play on stage entry if autoPlayAudio is enabled
     LaunchedEffect(session) {
-        if (settings.autoPlayAudio && !settings.silentMode && session.sentences.isNotEmpty()) {
+        if (settings.autoPlayAudio && !settings.silentNoMicMode && session.sentences.isNotEmpty()) {
             isAutoPlaying = true
             playSentenceAt(0, true)
         }
@@ -1032,7 +1032,7 @@ private fun StageThreeMicroChat(
             val reply = onSendChatTurn(session, messages.toList(), clean, nextTurn)
             messages.add(reply)
             isSending = false
-            if (!settings.silentMode) {
+            if (!settings.silentNoMicMode) {
                 onSpeak(reply.textEn, settings.speechSpeed, null)
             }
         }

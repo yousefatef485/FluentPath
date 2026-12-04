@@ -98,7 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.example.R
 import com.example.data.AppSettings
-import com.example.data.AppShapeTheme
+import com.example.ui.theme.AppShapeTheme
 import com.example.ui.components.LiveIconKind
 import com.example.ui.components.LiveThemeIcon
 import com.example.ui.theme.AppShapeThemeEngine

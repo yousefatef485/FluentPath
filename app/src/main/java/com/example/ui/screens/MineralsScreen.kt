@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.room.FluentPathDatabase
+import com.example.data.room.FluentPathRoomDatabase
 
 private const val MINERAL_FALLBACK_IMAGE =
     "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Quartz%2C_Varity_Rock_Crystal.jpg/240px-Quartz%2C_Varity_Rock_Crystal.jpg"
@@ -43,7 +43,7 @@ private const val MINERAL_FALLBACK_IMAGE =
 fun MineralsScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember(context) {
-        FluentPathDatabase.getInstance(context.applicationContext)
+        FluentPathRoomDatabase.getInstance(context.applicationContext)
     }
     val minerals by db.mineralDao().all().collectAsStateWithLifecycle(initialValue = emptyList())
 
