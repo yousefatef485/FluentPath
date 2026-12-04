@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import android.Manifest
 import android.app.TimePickerDialog
 import android.os.Build
@@ -219,7 +227,7 @@ fun SettingsScreen(
         }
 
         // 1. App Language Switcher
-        SettingsSectionCard(title = "🌐 ${stringResource(R.string.settings_section_language)}") {
+        CollapsibleSettingsSection(title = "🌐 ${stringResource(R.string.settings_section_language)}") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     AppLanguageOption.SYSTEM to R.string.lang_system,
@@ -245,7 +253,7 @@ fun SettingsScreen(
         }
 
         // 1B. Dynamic App Icon (12 Icons) & Multi-Shape 3D Theme Engine
-        SettingsSectionCard(title = "✨ أيقونة التطبيق (12 أيقونة) وهندسة الأشكال الحية") {
+        CollapsibleSettingsSection(title = "✨ أيقونة التطبيق (12 أيقونة) وهندسة الأشكال الحية") {
             val activeIcon = FluentLauncherIcon.fromId(settings.launcherIconId)
             val activeShape = AppShapeTheme.fromId(settings.shapeTheme)
             Row(
@@ -292,7 +300,7 @@ fun SettingsScreen(
         }
 
         // 2. Theme Studio (9 Themes — Sky Blue Primary Default First!) & Typography (12 Fonts)
-        SettingsSectionCard(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
+        CollapsibleSettingsSection(title = "🎨 ${stringResource(R.string.settings_section_appearance)}") {
             Text(stringResource(R.string.settings_theme_mode), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
@@ -415,7 +423,7 @@ fun SettingsScreen(
         }
 
         // 3. Learning & Curriculum Preferences
-        SettingsSectionCard(title = "📚 ${stringResource(R.string.settings_section_learning)}") {
+        CollapsibleSettingsSection(title = "📚 ${stringResource(R.string.settings_section_learning)}") {
             Text(stringResource(R.string.settings_cefr_level), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CefrLevel.entries.forEach { lvl ->
@@ -481,7 +489,7 @@ fun SettingsScreen(
         }
 
         // 4. Audio & Multi-Voice Speech Studio
-        SettingsSectionCard(title = "🔊 ${stringResource(R.string.settings_section_audio)}") {
+        CollapsibleSettingsSection(title = "🔊 ${stringResource(R.string.settings_section_audio)}") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SpeechAccent.entries.forEach { acc ->
                     FilterChip(
@@ -555,7 +563,7 @@ fun SettingsScreen(
         }
 
         // 5. App Updates & Version Check
-            SettingsSectionCard(title = "🔄 التحقق من التحديثات • App Updates") {
+            CollapsibleSettingsSection(title = "🔄 التحقق من التحديثات • App Updates") {
                 var updateStatus by remember { mutableStateOf("الإصدار المثبّت حالياً جاهز للعمل. اضغط للتحقق من وجود تحديث جديد على GitHub.") }
                 Text(
                     text = updateStatus,
@@ -598,7 +606,7 @@ fun SettingsScreen(
             }
 
             // 6. Beginner-Friendly App Guide
-            SettingsSectionCard(title = "📖 دليل فهم التطبيق واستخدامه") {
+            CollapsibleSettingsSection(title = "📖 دليل فهم التطبيق واستخدامه") {
                 var guideExpanded by remember { mutableStateOf(true) }
                 TextButton(
                     onClick = { guideExpanded = !guideExpanded },
@@ -633,7 +641,7 @@ fun SettingsScreen(
             }
 
             // 7. Offline Database & Local Storage
-        SettingsSectionCard(title = "💾 ${stringResource(R.string.settings_section_storage)}") {
+        CollapsibleSettingsSection(title = "💾 ${stringResource(R.string.settings_section_storage)}") {
             Text(
                 text = "English: ${offlineStats.wordCount} words · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nAuto-Expanded Online Items Saved in Room: $geoExpandedCount\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)",
                 style = MaterialTheme.typography.bodySmall,
@@ -679,7 +687,7 @@ fun SettingsScreen(
         }
 
         // 7A. Permanent Phone Vault (Documents/FluentPath_Vault) & Auto-Expanding Database
-        SettingsSectionCard(title = "🔐 خزينة الهاتف الدائمة والتوسيع التلقائي") {
+        CollapsibleSettingsSection(title = "🔐 خزينة الهاتف الدائمة والتوسيع التلقائي") {
             Text(
                 text = "تُحفظ بياناتك تلقائياً في مجلد الهاتف المشترك Documents/FluentPath_Vault/ لتبقى محفوظة وتُسترجع تلقائياً حتى بعد حذف التطبيق وإعادة تثبيته.\nالمعادن والصخور الموسّعة تلقائياً في Room: $geoExpandedCount",
                 style = MaterialTheme.typography.bodySmall,
@@ -711,7 +719,7 @@ fun SettingsScreen(
         }
 
         // 7B. Hybrid Translation Engine & Inclusive Accessibility
-        SettingsSectionCard(title = "🌐 محرك الترجمة وسهولة الوصول للجميع") {
+        CollapsibleSettingsSection(title = "🌐 محرك الترجمة وسهولة الوصول للجميع") {
             Text(
                 text = "اختر محرك الترجمة المفضل (يعمل ML Kit بدون إنترنت بالكامل بعد تحميل الحزمة):",
                 style = MaterialTheme.typography.bodySmall,
@@ -783,7 +791,7 @@ fun SettingsScreen(
         }
 
         // 8. Account & Cloud Sync
-        SettingsSectionCard(title = "☁️ ${stringResource(R.string.settings_section_account)}") {
+        CollapsibleSettingsSection(title = "☁️ ${stringResource(R.string.settings_section_account)}") {
             Text(
                 text = if (isGuestMode && userEmail == null) {
                     "وضع الضيف (Guest Mode) — جميع بياناتك محفوظة محلياً بأمان"
@@ -918,5 +926,113 @@ private fun SettingsSwitchRow(
     ) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+@androidx.compose.runtime.Composable
+fun CollapsibleSettingsSection(
+    title: String,
+    subtitle: String? = null,
+    initiallyExpanded: Boolean = false,
+    content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(initiallyExpanded)
+    }
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+        ) {
+            androidx.compose.foundation.layout.Row(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+            ) {
+                androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.weight(1f)) {
+                    androidx.compose.material3.Text(
+                        text = title,
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        androidx.compose.material3.Text(
+                            text = subtitle,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                androidx.compose.material3.Icon(
+                    imageVector = if (expanded) androidx.compose.material.icons.Icons.Rounded.ExpandLess
+                                  else androidx.compose.material.icons.Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "طي" else "توسيع"
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expanded,
+                enter = androidx.compose.animation.expandVertically(),
+                exit = androidx.compose.animation.shrinkVertically()
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+fun PinnedUpdatesBottomBar(
+    appVersion: String = "v1.0.5-offline",
+    onCheckUpdates: () -> Unit
+) {
+    androidx.compose.material3.Surface(
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = androidx.compose.ui.Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+        ) {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.Text(
+                    text = "التحديثات والإصدار ($appVersion)",
+                    style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+                androidx.compose.material3.Text(
+                    text = "الوضع المحلي المستقل (Offline)",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            androidx.compose.material3.FilledTonalButton(onClick = onCheckUpdates) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    modifier = androidx.compose.ui.Modifier.size(18.dp)
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.ui.Modifier.width(6.dp))
+                androidx.compose.material3.Text("التحديثات")
+            }
+        }
     }
 }
