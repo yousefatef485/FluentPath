@@ -721,17 +721,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun requestFahhemniAiBreakdown() {
-        val req = _uiState.value.fahhemniRequest ?: return
-        _uiState.update { it.copy(fahhemniLoading = true, fahhemniError = null) }
-        viewModelScope.launch {
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val res = aiRepo.explainConcept(req.topic, req.contextSnippet, level, settings.value)
-            res.onSuccess { breakdown ->
-                _uiState.update { it.copy(fahhemniLoading = false, fahhemniAiBreakdown = breakdown) }
-            }.onFailure { err ->
-                _uiState.update { it.copy(fahhemniLoading = false, fahhemniError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     fun closeFahhemni() {
@@ -772,29 +762,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun sendRoleplayMessage(text: String) {
-        val trimmed = text.trim()
-        if (trimmed.isBlank()) return
-        val userMsg = RoleplayMessage(id = UUID.randomUUID().toString(), fromUser = true, text = trimmed)
-        val currentHistory = _uiState.value.roleplayMessages + userMsg
-        _uiState.update { it.copy(roleplayMessages = currentHistory, roleplayLoading = true, roleplayError = null) }
-
-        viewModelScope.launch {
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val result = aiRepo.sendRoleplayTurn(trimmed, _uiState.value.roleplayScenario, level, currentHistory, settings.value)
-            result.onSuccess { eval ->
-                val aiMsg = RoleplayMessage(
-                    id = UUID.randomUUID().toString(),
-                    fromUser = false,
-                    text = eval.reply,
-                    correction = eval.correction,
-                    arabicTip = eval.arabicTip
-                )
-                _uiState.update { it.copy(roleplayMessages = it.roleplayMessages + aiMsg, roleplayLoading = false) }
-                awardPracticeXp(10L)
-            }.onFailure { err ->
-                _uiState.update { it.copy(roleplayLoading = false, roleplayError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     // --- Interactive AI Voice Conversation & Pronunciation Coach ---
@@ -829,77 +797,12 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         autoSpeakReply: Boolean,
         onReplySpokenDone: (() -> Unit)? = null
     ) {
-        val spoken = richSpeech.transcript.trim()
-        if (spoken.isBlank()) return
-
-        val shadowTarget = _uiState.value.shadowingTargetSentence
-        if (shadowTarget != null) {
-            val match = com.example.audio.PronunciationScorer.evaluate(shadowTarget, spoken)
-            val combinedScore = ((match.matchPercent + richSpeech.overallScore) / 2).coerceIn(0, 100)
-            val improved = combinedScore > _uiState.value.shadowingBaselineScore
-            val bonusXp = if (improved) 20L else 10L
-            awardPracticeXp(bonusXp, 2)
-            _uiState.update {
-                it.copy(
-                    shadowingTargetSentence = null,
-                    shadowingBaselineScore = 0,
-                    toastMessage = if (improved) {
-                        "🎯 ممتاز! تحسن نطقك إلى $combinedScore% (+$bonusXp XP)"
-                    } else {
-                        "محاولة جيدة ($combinedScore%) — استمر في التكرار (+$bonusXp XP)"
-                    }
-                )
-            }
-            return
-        }
-
-        val userTurn = VoiceDialogueTurn(fromUser = true, text = spoken, richSpeech = richSpeech)
-        _uiState.update { it.copy(voiceTurns = it.voiceTurns + userTurn, voiceLoading = true, voiceError = null) }
-
-        viewModelScope.launch {
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val lowWords = richSpeech.words.filter { it.confidencePercent < 65 }.map { it.word }
-            val historyLines = _uiState.value.voiceTurns.takeLast(6).map {
-                "${if (it.fromUser) "Learner" else "Coach"}: ${it.text}"
-            }
-            val res = aiRepo.sendVoiceConversationTurn(
-                spokenText = spoken,
-                scenario = _uiState.value.voiceScenario,
-                level = level,
-                pronunciationScore = richSpeech.overallScore,
-                lowConfidenceWords = lowWords,
-                recentHistory = historyLines
-            )
-            res.onSuccess { eval ->
-                val aiTurn = VoiceDialogueTurn(fromUser = false, text = eval.reply, evaluation = eval)
-                _uiState.update { it.copy(voiceTurns = it.voiceTurns + aiTurn, voiceLoading = false) }
-                if (eval.hasMistakes) logMistake(MistakeCategory.GRAMMAR_TENSES)
-                awardPracticeXp(15L, 2)
-                if (autoSpeakReply) {
-                    speak(eval.reply, onDone = onReplySpokenDone)
-                }
-            }.onFailure { err ->
-                _uiState.update { it.copy(voiceLoading = false, voiceError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     // --- Writing Lab ---
     fun evaluateWriting(text: String) {
-        val trimmed = text.trim()
-        if (trimmed.isBlank()) return
-        _uiState.update { it.copy(writingLoading = true, writingError = null) }
-        viewModelScope.launch {
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val res = aiRepo.evaluateWriting(trimmed, level)
-            res.onSuccess { eval ->
-                _uiState.update { it.copy(writingLoading = false, latestWritingEvaluation = eval) }
-                progressRepo.saveWritingEntry(level, trimmed, eval)
-                awardPracticeXp(25L, 2)
-            }.onFailure { err ->
-                _uiState.update { it.copy(writingLoading = false, writingError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     fun deleteWritingEntry(id: String) {
@@ -908,91 +811,13 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
 
     // --- Visual Sentence Structure Analyzer ---
     fun analyzeSentenceSyntax(sentence: String) {
-        val trimmed = sentence.trim()
-        if (trimmed.isBlank()) return
-        val localPreview = LinguisticLabsData.analyzeSentenceLocally(trimmed)
-        _uiState.update { it.copy(syntaxSegments = localPreview, syntaxLoading = _uiState.value.isOnline) }
-        if (!_uiState.value.isOnline) return
-        viewModelScope.launch {
-            val res = aiRepo.analyzeSentenceStructure(trimmed)
-            res.onSuccess { segs ->
-                _uiState.update { it.copy(syntaxSegments = segs, syntaxLoading = false) }
-            }.onFailure {
-                _uiState.update { it.copy(syntaxLoading = false) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     // --- Smart Book Importer & Automated AI Vocab Extractor ---
     fun importBookAndExtractVocab(uri: Uri, preferGeoscience: Boolean) {
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    bookImportProgress = BookImportProgress(
-                        isImporting = true,
-                        currentChunk = 0,
-                        totalChunks = 1,
-                        statusMessage = "جاري قراءة الكتاب وتجهيز الفصول..."
-                    )
-                )
-            }
-            val parsed = runCatching { BookRepository.parseUriDocument(getApplication(), uri, maxPdfRenderPages = 3) }
-                .getOrElse { err ->
-                    _uiState.update { it.copy(bookImportProgress = BookImportProgress()) }
-                    showToast("تعذر قراءة الملف: ${err.localizedMessage}")
-                    return@launch
-                }
-
-            val bookId = "imported_${System.currentTimeMillis()}"
-            val contentJson = BookRepository.encodeChaptersToJson(parsed.chapters)
-            val chunksToProcess = parsed.chapters.take(4)
-            var totalAdded = 0
-
-            chunksToProcess.forEachIndexed { idx, (_, text) ->
-                _uiState.update {
-                    it.copy(
-                        bookImportProgress = BookImportProgress(
-                            isImporting = true,
-                            currentChunk = idx + 1,
-                            totalChunks = chunksToProcess.size,
-                            statusMessage = "تحليل الفصل ${idx + 1} من ${chunksToProcess.size} واستخراج المفردات…"
-                        )
-                    )
-                }
-                if (_uiState.value.isOnline && text.length > 60) {
-                    aiRepo.extractVocabularyFromChunk(parsed.title, text, preferGeoscience).onSuccess { extracted ->
-                        val (w, g) = offlineDb.insertExtractedVocabulary(extracted.words, "book:${parsed.title.take(30)}")
-                        totalAdded += (w + g)
-                    }
-                }
-            }
-
-            offlineDb.saveImportedBook(
-                ImportedBookRow(
-                    id = bookId,
-                    title = parsed.title,
-                    fileType = parsed.fileType,
-                    contentJson = contentJson,
-                    totalChapters = parsed.chapters.size,
-                    extractedWordsCount = totalAdded,
-                    status = "Ready",
-                    importedAt = System.currentTimeMillis()
-                )
-            )
-            val refreshedBooks = offlineDb.getImportedBooks()
-            val refreshedStats = offlineDb.getStats()
-            val refreshedTerms = offlineDb.searchGeoTerms()
-            _uiState.update {
-                it.copy(
-                    importedBooks = refreshedBooks,
-                    offlineStats = refreshedStats,
-                    geoTerms = refreshedTerms,
-                    bookImportProgress = BookImportProgress(),
-                    toastMessage = "📚 تم استيراد «${parsed.title}» وإضافة $totalAdded مفردة جديدة للقاموس!"
-                )
-            }
-            notifyTelegramIfEnabled("📚 تم استيراد كتاب «${parsed.title}» وإضافة $totalAdded كلمة ومصطلح جديد إلى قاعدة بيانات FluentPath!")
-        }
+        // Offline mode: AI action disabled
+    }
     }
 
     fun deleteImportedBook(bookId: String) {
@@ -1052,54 +877,11 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         questionOrText: String,
         bitmap: Bitmap?
     ) {
-        _uiState.update { it.copy(geoAiLoading = true, geoAiError = null, geoFollowUpAnswer = null, geoAiAddedTermsCount = 0) }
-        viewModelScope.launch {
-            val res = aiRepo.analyzeGeoscienceContent(sourceTitle, questionOrText, bitmap)
-            res.onSuccess { analysis ->
-                val (_, addedTerms) = offlineDb.insertExtractedVocabulary(analysis.extractedTerms, "geo_ai")
-                offlineDb.saveAnalyticalKbEntry(
-                    sourceTitle = sourceTitle,
-                    sourceType = sourceType,
-                    summaryAr = analysis.summaryAr,
-                    summaryEn = analysis.summaryEn,
-                    keyFormulas = analysis.keyFormulas,
-                    fullAnalysis = analysis.fullAnalysis
-                )
-                val updatedKb = offlineDb.searchAnalyticalKb()
-                val updatedTerms = offlineDb.searchGeoTerms()
-                val updatedStats = offlineDb.getStats()
-                _uiState.update {
-                    it.copy(
-                        geoAiLoading = false,
-                        geoAiResult = analysis,
-                        geoAiAddedTermsCount = addedTerms,
-                        geoAnalyticalKb = updatedKb,
-                        geoTerms = updatedTerms,
-                        offlineStats = updatedStats
-                    )
-                }
-                awardPracticeXp(30L, 3)
-                if (addedTerms > 0) {
-                    notifyTelegramIfEnabled("🪨 GeoPath AI: تم تحليل «$sourceTitle» وإضافة $addedTerms مصطلح جيولوجي/جيوفيزيائي جديد تلقائياً إلى قاموسك!")
-                }
-            }.onFailure { err ->
-                _uiState.update { it.copy(geoAiLoading = false, geoAiError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     fun askGeoFollowUp(question: String) {
-        val current = _uiState.value.geoAiResult ?: return
-        if (question.isBlank()) return
-        _uiState.update { it.copy(geoAiLoading = true) }
-        viewModelScope.launch {
-            val res = aiRepo.answerGeoDocumentFollowUp("GeoPath Analysis", current.fullAnalysis, question)
-            res.onSuccess { ans ->
-                _uiState.update { it.copy(geoAiLoading = false, geoFollowUpAnswer = ans) }
-            }.onFailure { err ->
-                _uiState.update { it.copy(geoAiLoading = false, geoAiError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     // --- Live AI Feature Builder Studio ---
@@ -1112,41 +894,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         isArabicUi: Boolean = true,
         onReady: (CustomAiFeatureRow) -> Unit = {}
     ) {
-        if (prompt.isBlank()) return
-        _uiState.update { it.copy(featureGenerating = true, featureError = null) }
-        viewModelScope.launch {
-            val res = aiRepo.generateOrRefineCustomFeature(
-                userRequest = prompt,
-                existingHtml = existingFeature?.htmlBundle,
-                isDarkTheme = isDark,
-                primaryHex = primaryHex,
-                backgroundHex = backgroundHex,
-                isArabicUi = isArabicUi
-            )
-            res.onSuccess { spec ->
-                val now = System.currentTimeMillis()
-                val row = CustomAiFeatureRow(
-                    id = existingFeature?.id ?: "feat_$now",
-                    titleAr = spec.titleAr,
-                    titleEn = spec.titleEn,
-                    descriptionAr = spec.descriptionAr,
-                    iconEmoji = spec.iconEmoji,
-                    category = spec.category,
-                    htmlBundle = spec.htmlBundle,
-                    moduleStateJson = existingFeature?.moduleStateJson ?: "{}",
-                    isPinned = existingFeature?.isPinned ?: true,
-                    createdAt = existingFeature?.createdAt ?: now,
-                    updatedAt = now
-                )
-                offlineDb.upsertCustomFeature(row)
-                val updated = offlineDb.getCustomFeatures()
-                _uiState.update { it.copy(featureGenerating = false, customFeatures = updated) }
-                awardPracticeXp(25L, 2)
-                onReady(row)
-            }.onFailure { err ->
-                _uiState.update { it.copy(featureGenerating = false, featureError = err.localizedMessage) }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     fun togglePinCustomFeature(feature: CustomAiFeatureRow) {
@@ -1224,68 +972,8 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun syncYouTubePlaylistNow(playlist: YouTubePlaylistRow) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(youtubeSyncing = true, youtubeStatusMessage = "جاري فحص الفيديوهات الجديدة واستخراج المفردات…") }
-            val feedRes = YouTubeFeedParser.fetchPlaylistFeed(playlist.playlistId)
-            val feed = feedRes.getOrNull()
-            if (feed == null) {
-                _uiState.update { it.copy(youtubeSyncing = false, youtubeStatusMessage = "تعذر الاتصال بخدمة YouTube Feed") }
-                return@launch
-            }
-            val existing = offlineDb.getPlaylistVideos(playlist.playlistId).associateBy { it.videoId }
-            val isGeo = playlist.category.contains("Geo", ignoreCase = true)
-            var totalAdded = 0
-            var processedCount = 0
-
-            feed.videos.take(5).forEach { v ->
-                val prev = existing[v.videoId]
-                if (prev?.isProcessed == true) return@forEach
-                val captions = YouTubeFeedParser.fetchPublicTimedTextCaptions(v.videoId)
-                val sourceText = buildString {
-                    appendLine("Video Title: ${v.title}")
-                    if (v.description.isNotBlank()) appendLine("Description: ${v.description}")
-                    if (captions.isNotBlank()) appendLine("Transcript: $captions")
-                }
-                val extracted = aiRepo.extractVocabularyFromChunk(v.title, sourceText, isGeo).getOrNull()
-                if (extracted != null) {
-                    val (w, g) = offlineDb.insertExtractedVocabulary(extracted.words, "yt:${v.videoId}")
-                    totalAdded += (w + g)
-                    processedCount++
-                    offlineDb.upsertPlaylistVideo(
-                        v.copy(
-                            summaryAr = extracted.summaryAr,
-                            summaryEn = extracted.summaryEn,
-                            extractedWordsCount = w + g,
-                            isProcessed = true
-                        )
-                    )
-                } else {
-                    offlineDb.upsertPlaylistVideo(v)
-                }
-            }
-            offlineDb.upsertYouTubePlaylist(
-                playlistId = playlist.playlistId,
-                title = feed.title,
-                channelName = feed.channelName,
-                category = playlist.category,
-                autoSyncEnabled = playlist.autoSyncEnabled,
-                lastSyncedAt = System.currentTimeMillis(),
-                videoCount = feed.videos.size
-            )
-            _uiState.update {
-                it.copy(
-                    youtubeSyncing = false,
-                    youtubePlaylists = offlineDb.getYouTubePlaylists(),
-                    selectedPlaylistVideos = offlineDb.getPlaylistVideos(playlist.playlistId),
-                    offlineStats = offlineDb.getStats(),
-                    geoTerms = offlineDb.searchGeoTerms(),
-                    youtubeStatusMessage = "✅ تمت مزامنة $processedCount فيديو جديد وإضافة $totalAdded مفردة لقاموسك!"
-                )
-            }
-            if (totalAdded > 0) {
-                notifyTelegramIfEnabled("▶️ يوتيوب (${feed.title}): تم تحليل $processedCount فيديو جديد وإضافة $totalAdded مفردة ومصطلح لقاعدة البيانات!")
-            }
-        }
+        // Offline mode: AI action disabled
+    }
     }
 
     fun deleteYouTubePlaylist(playlistId: String) {
@@ -1349,23 +1037,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun generateHardWordsMicroLesson() {
-        _uiState.update { it.copy(microLessonLoading = true, microLessonError = null) }
-        viewModelScope.launch {
-            val hardWords = roomRepo.getHardWordsForMicroLesson(6).map { it.word }
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val res = aiRepo.generateMicroLessonFromHardWords(hardWords, level)
-            res.onSuccess { json ->
-                _uiState.update { it.copy(microLessonLoading = false, microLessonJson = json.toString()) }
-                awardPracticeXp(20L, 2)
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(
-                        microLessonLoading = false,
-                        microLessonError = err.localizedMessage ?: "تعذّر إنشاء الدرس المصغّر حالياً"
-                    )
-                }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     // --- Interactive Audiobook Library (Room Books + Local Import + AI Companion) ---
@@ -1509,120 +1181,7 @@ class FluentPathViewModel(application: Application) : AndroidViewModel(applicati
         onOpenBook: (String) -> Unit,
         onOpenRoleplay: () -> Unit
     ) {
-        val trimmed = userPrompt.trim()
-        if (trimmed.isBlank()) return
-        _uiState.update { it.copy(smartRequestLoading = true, smartRequestError = null) }
-        viewModelScope.launch {
-            val level = CefrLevel.fromCode(_uiState.value.progress.currentLevel)
-            val res = aiRepo.executeSmartRequest(trimmed, level)
-            res.onSuccess { json ->
-                val resultType = json.optString("resultType", "CUSTOM_FLASHCARDS")
-                val titleAr = json.optString("titleAr", "نتيجة ذكية")
-                val titleEn = json.optString("titleEn", "Smart Creation")
-                val creationId = "ai_${UUID.randomUUID().toString().take(8)}"
-
-                when (resultType) {
-                    "APP_ACTION" -> {
-                        val cmd = json.optString("appActionCommand").uppercase()
-                        applySmartAppAction(cmd)
-                    }
-
-                    "CUSTOM_FLASHCARDS" -> {
-                        val arr = json.optJSONArray("flashcards") ?: JSONArray()
-                        for (i in 0 until arr.length()) {
-                            val o = arr.optJSONObject(i) ?: continue
-                            val w = o.optString("word")
-                            if (w.isNotBlank()) {
-                                roomRepo.addWordToSrs(
-                                    word = w,
-                                    arabicMeaning = o.optString("arabicMeaning"),
-                                    phonetic = o.optString("phonetic"),
-                                    exampleEn = o.optString("exampleEn"),
-                                    level = level.code,
-                                    domain = "smart_studio"
-                                )
-                            }
-                        }
-                    }
-
-                    "AUDIO_STORY" -> {
-                        val content = json.optString("storyContentEn").ifBlank { json.optString("summaryAr") }
-                        val storyLevel = json.optString("storyLevel", level.code)
-                        val chapters = CurriculumRoomRepository.splitTextIntoChapters(content)
-                        val book = roomRepo.saveBookWithChapters(
-                            title = titleEn.ifBlank { titleAr },
-                            author = "FluentPath AI Studio",
-                            category = "قصص ذكية · AI Stories",
-                            level = storyLevel,
-                            descriptionAr = json.optString("summaryAr"),
-                            chapters = chapters,
-                            source = "ai_story",
-                            coverEmoji = "🎧"
-                        )
-                        json.put("linkedBookId", book.id)
-                        onOpenBook(book.id)
-                    }
-
-                    "ROLEPLAY_SCENARIO" -> {
-                        val rpTitleEn = json.optString("roleplayTitleEn").ifBlank { titleEn }
-                        val rpTitleAr = json.optString("roleplayTitleAr").ifBlank { titleAr }
-                        val starter = json.optString("roleplayStarterEn").ifBlank {
-                            "Hello! Let's practice our $rpTitleEn scenario together. How would you like to begin?"
-                        }
-                        roomRepo.upsertCustomRoleplayScenario(
-                            RoleplayScenarioEntity(
-                                id = "rp_$creationId",
-                                titleEn = rpTitleEn,
-                                titleAr = rpTitleAr,
-                                category = "Smart Studio",
-                                level = level.code,
-                                systemPromptHint = trimmed,
-                                starterMessageEn = starter
-                            )
-                        )
-                        _uiState.update {
-                            it.copy(
-                                roleplayScenario = rpTitleEn,
-                                roleplayMessages = listOf(
-                                    RoleplayMessage(
-                                        id = UUID.randomUUID().toString(),
-                                        fromUser = false,
-                                        text = starter
-                                    )
-                                )
-                            )
-                        }
-                        onOpenRoleplay()
-                    }
-                }
-
-                val entity = SavedAiCreationEntity(
-                    id = creationId,
-                    creationType = resultType,
-                    prompt = trimmed,
-                    titleAr = titleAr,
-                    titleEn = titleEn,
-                    payloadJson = json.toString(),
-                    progressJson = "{}"
-                )
-                roomRepo.saveAiCreation(entity)
-                awardPracticeXp(20L, 2)
-                _uiState.update {
-                    it.copy(
-                        smartRequestLoading = false,
-                        latestSmartCreation = entity,
-                        toastMessage = "✨ $titleAr"
-                    )
-                }
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(
-                        smartRequestLoading = false,
-                        smartRequestError = err.localizedMessage ?: "تعذّر تنفيذ الطلب الذكي حالياً"
-                    )
-                }
-            }
-        }
+        // Offline mode: AI action disabled
     }
 
     private fun applySmartAppAction(command: String) {
