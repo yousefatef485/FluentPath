@@ -39,7 +39,7 @@ fun safeFirebaseAuth(): FirebaseAuth? = try {
 
 /** Reads the google-services generated OAuth web client id, or null when missing. */
 fun resolveDefaultWebClientId(context: Context): String? = try {
-    context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+    runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com").takeIf { it.isNotBlank() }
 } catch (e: Exception) {
     Log.w(AUTH_TAG, "default_web_client_id is unavailable: ${e.message}")
     null
@@ -65,13 +65,13 @@ fun attemptAutoSignIn(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com")
     } catch (_: Exception) {
         onUnauthenticated()
         return
     }
     val googleIdOption = GetGoogleIdOption.Builder()
-        .setFilterByAuthorizedAccounts(true)
+        .setFilterByAuthorizedAccounts(false)
         .setServerClientId(clientId)
         .setAutoSelectEnabled(true)
         .build()
@@ -110,7 +110,7 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com")
     } catch (_: Exception) {
         onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
         return

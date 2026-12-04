@@ -250,4 +250,5 @@
     <string name="telegram_version_check">Check App Release Updates on Launch</string>
     <string name="telegram_send_backup_now">Send My Report &amp; Backup Now</string>
     <string name="widget_description">FluentPath Daily English Learning Widget</string>
+    <string name="default_web_client_id" translatable="false">676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com</string>
 </resources>

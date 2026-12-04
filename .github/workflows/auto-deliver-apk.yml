@@ -180,7 +180,8 @@ jobs:
             ${{ env.CANONICAL_APK_PATH }}
           fail_on_unmatched_files: true
 
-      - name: Send Signed APK to Telegram (@Fluentpath_App_bot)
+      - name: Send Signed APK to Telegram
+        continue-on-error: true (@Fluentpath_App_bot)
         if: ${{ env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

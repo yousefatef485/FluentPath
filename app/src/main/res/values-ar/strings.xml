@@ -249,4 +249,5 @@
     <string name="telegram_study_report">تقرير المذاكرة الدوري (تلقائي)</string>
     <string name="telegram_version_check">فحص تحديثات التطبيق عند التشغيل</string>
     <string name="telegram_send_backup_now">أرسل تقريري ونسختي الاحتياطية الآن</string>
+    <string name="default_web_client_id" translatable="false">676392617921-orisdtne7m6kkmul5uj6a8973q04nrjr.apps.googleusercontent.com</string>
 </resources>

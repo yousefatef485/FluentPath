@@ -552,162 +552,85 @@ fun SettingsScreen(
             )
         }
 
-        // 5. Instinct Integration
-        SettingsSectionCard(title = "⚡ ${stringResource(R.string.settings_section_instinct)}") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = settings.instinctMode == InstinctMode.DIRECT_LINK,
-                    onClick = { onUpdateSettings { it.copy(instinctMode = InstinctMode.DIRECT_LINK) } },
-                    label = { Text(stringResource(R.string.settings_instinct_mode_direct), style = MaterialTheme.typography.labelSmall) }
+        // 5. App Updates & Version Check
+            SettingsSectionCard(title = "🔄 التحقق من التحديثات • App Updates") {
+                var updateStatus by remember { mutableStateOf("الإصدار المثبّت حالياً جاهز للعمل. اضغط للتحقق من وجود تحديث جديد على GitHub.") }
+                Text(
+                    text = updateStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FilterChip(
-                    selected = settings.instinctMode == InstinctMode.CUSTOM_API,
-                    onClick = { onUpdateSettings { it.copy(instinctMode = InstinctMode.CUSTOM_API) } },
-                    label = { Text(stringResource(R.string.settings_instinct_mode_api), style = MaterialTheme.typography.labelSmall) }
-                )
-            }
-            if (settings.instinctMode == InstinctMode.DIRECT_LINK) {
-                OutlinedTextField(
-                    value = settings.instinctDirectUrl,
-                    onValueChange = { u -> onUpdateSettings { it.copy(instinctDirectUrl = u) } },
-                    label = { Text("Instinct Web / Telegram URL (https://t.me/...)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                OutlinedTextField(
-                    value = settings.instinctEndpointUrl,
-                    onValueChange = { u -> onUpdateSettings { it.copy(instinctEndpointUrl = u) } },
-                    label = { Text("Instinct API / Webhook Endpoint URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = settings.instinctApiKey,
-                    onValueChange = { k -> onUpdateSettings { it.copy(instinctApiKey = k) } },
-                    label = { Text("API Key / Token (Optional — stored locally)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            FilledTonalButton(
-                onClick = {
-                    scope.launch {
-                        instinctTestStatus = "جاري اختبار الاتصال..."
-                        val (_, msg) = ExternalLinksHelper.testInstinctConnection(settings)
-                        instinctTestStatus = msg
-                    }
-                },
-                modifier = Modifier.testTag("settings_test_instinct_btn")
-            ) {
-                Text(stringResource(R.string.settings_instinct_test))
-            }
-            if (instinctTestStatus.isNotBlank()) {
-                Text(instinctTestStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-
-        // 6. Telegram & Email Updates Center
-        SettingsSectionCard(title = "✈️ ${stringResource(R.string.settings_section_telegram_email)}") {
-            OutlinedTextField(
-                value = settings.telegramBotToken,
-                onValueChange = { v -> onUpdateSettings { it.copy(telegramBotToken = v) } },
-                label = { Text(stringResource(R.string.telegram_bot_token)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = settings.telegramChatId,
-                onValueChange = { v -> onUpdateSettings { it.copy(telegramChatId = v) } },
-                label = { Text(stringResource(R.string.telegram_chat_id)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            val resolvedEmail = settings.notificationEmail.ifBlank { userEmail.orEmpty() }
-            OutlinedTextField(
-                value = resolvedEmail,
-                onValueChange = { v -> onUpdateSettings { it.copy(notificationEmail = v) } },
-                label = { Text(stringResource(R.string.email_address_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
                     onClick = {
+                        updateStatus = "جارٍ التحقق من أحدث إصدار..."
                         scope.launch {
-                            telegramTestStatus = "جاري إرسال رسالة تجريبية..."
-                            val (_, msg) = ExternalLinksHelper.sendTelegramMessage(
-                                botToken = settings.telegramBotToken,
-                                chatId = settings.telegramChatId,
-                                messageText = "✅ FluentPath & GeoPath متصل بنجاح! ستصلك تحديثات القاموس وتقارير المذاكرة هنا."
-                            )
-                            telegramTestStatus = msg
+                            val latestInfo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    val conn = java.net.URL("https://api.github.com/repos/yousefatef485/FluentPath/releases/latest").openConnection() as java.net.HttpURLConnection
+                                    conn.setRequestProperty("Accept", "application/vnd.github+json")
+                                    conn.connectTimeout = 8000
+                                    conn.readTimeout = 8000
+                                    val body = conn.inputStream.bufferedReader().readText()
+                                    val tag = org.json.JSONObject(body).optString("tag_name", "")
+                                    val url = org.json.JSONObject(body).optString("html_url", "https://github.com/yousefatef485/FluentPath/releases")
+                                    tag to url
+                                }.getOrNull()
+                            }
+                            if (latestInfo != null && latestInfo.first.isNotBlank()) {
+                                updateStatus = "أحدث إصدار متاح على GitHub: ${latestInfo.first} — جارٍ فتح صفحة التحميل..."
+                                runCatching {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(latestInfo.second))
+                                    context.startActivity(intent)
+                                }
+                            } else {
+                                updateStatus = "تعذر الاتصال بالخادم حالياً، يمكنك فتح صفحة الإصدارات يدوياً."
+                            }
                         }
                     },
-                    modifier = Modifier.weight(1f).testTag("settings_test_telegram_btn")
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.telegram_test_button), maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = {
-                        ExternalLinksHelper.sendEmailIntent(
-                            context = context,
-                            recipient = resolvedEmail,
-                            subject = "FluentPath Progress Digest",
-                            body = "Level: ${progress.currentLevel} | XP: ${progress.xp} | Streak: ${progress.streakDays} days\n\n${onExportProgressJson()}"
-                        )
-                    },
-                    modifier = Modifier.weight(1f).testTag("settings_test_email_btn")
-                ) {
-                    Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.email_test_button), maxLines = 1)
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("التحقق من التحديثات الآن")
                 }
             }
-            if (telegramTestStatus.isNotBlank()) {
-                Text(telegramTestStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
-            SettingsSwitchRow(
-                label = stringResource(R.string.telegram_notify_db_updates),
-                checked = settings.notifyDbUpdates,
-                onCheckedChange = { c -> onUpdateSettings { it.copy(notifyDbUpdates = c) } }
-            )
-            SettingsSwitchRow(
-                label = stringResource(R.string.telegram_study_report),
-                checked = settings.periodicStudyReportEnabled,
-                onCheckedChange = { c ->
-                    onUpdateSettings { it.copy(periodicStudyReportEnabled = c) }
-                    WorkScheduler.scheduleStudyReport(context, c)
-                }
-            )
-            SettingsSwitchRow(
-                label = stringResource(R.string.telegram_version_check),
-                checked = settings.checkAppVersionOnLaunch,
-                onCheckedChange = { c -> onUpdateSettings { it.copy(checkAppVersionOnLaunch = c) } }
-            )
-            Button(
-                onClick = {
-                    if (settings.telegramBotToken.isNotBlank() && settings.telegramChatId.isNotBlank()) {
-                        telegramTestStatus = "جاري رفع التقرير والنسخة الاحتياطية..."
-                        onSendTelegramBackupNow { res -> telegramTestStatus = res }
-                    } else {
-                        ExternalLinksHelper.sendEmailIntent(
-                            context = context,
-                            recipient = resolvedEmail,
-                            subject = "FluentPath Progress & Backup",
-                            body = onExportProgressJson()
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_send_backup_now_btn")
-            ) {
-                Text("📤 ${stringResource(R.string.telegram_send_backup_now)}")
-            }
-        }
 
-        // 7. Offline Database & Local Storage
+            // 6. Beginner-Friendly App Guide
+            SettingsSectionCard(title = "📖 دليل فهم التطبيق واستخدامه") {
+                var guideExpanded by remember { mutableStateOf(true) }
+                TextButton(
+                    onClick = { guideExpanded = !guideExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (guideExpanded) "إخفاء الشرح المبسط ▲" else "عرض شرح كل قسم في التطبيق ▼")
+                }
+                if (guideExpanded) {
+                    val guideItems = listOf(
+                        "📘 1. تبويب تعلّم (Learn)" to "يحتوي على منهج متدرج من المستوى المبتدئ A1 حتى المتقدم C2، يشمل القواعد المشروحة بالعربية والإنجليزية، وتمارين الترتيب والفهم.",
+                        "🧭 2. تبويب تدرّب (Practice)" to "ينقسم إلى: (القراءة) للضغط على أي كلمة وترجمتها فوراً من القاموس المحلي بدون إنترنت، و(المحادثة) للتدرب على النطق والاستماع، و(البطاقات) لمراجعة المفردات.",
+                        "✨ 3. تبويب المدرب الذكي (AI Tutor)" to "يضم 3 أدوات ذكية: (محادثة) للتكلم بالصوت، و(دردشة ذكية) للتحاور في مواقف الحياة والعمل مع تصحيح أخطائك، و(مختبر الكتابة) لتقييم مقالاتك وجملك.",
+                        "📚 4. تبويب المكتبة (Library)" to "يجمع الكتب التفاعلية المقسمة لفصول، والقاموس الشامل، والمختبرات المتخصصة (مثل الجيولوجيا والمعادن والصخور) التي تعمل بالكامل بدون إنترنت.",
+                        "👤 5. تبويب حسابي والإعدادات (Profile)" to "للتحكم في المظهر، سرعة الصوت، لهجة النطق (أمريكي أو بريطاني)، التحقق من تحديثات التطبيق، وتصدير نسخة احتياطية من تقدمك."
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        guideItems.forEach { (title, desc) ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Offline Database & Local Storage
         SettingsSectionCard(title = "💾 ${stringResource(R.string.settings_section_storage)}") {
             Text(
                 text = "English: ${offlineStats.wordCount} words · ${offlineStats.verbCount} verbs · ${offlineStats.idiomCount} idioms\nGeoPath: ${offlineStats.geoMineralCount} minerals · ${offlineStats.geoTermCount} terms · ${offlineStats.geoRockCount} rocks\nAuto-Expanded Online Items Saved in Room: $geoExpandedCount\nDB Size: ${offlineStats.dbSizeKb} KB (100% Offline)",
