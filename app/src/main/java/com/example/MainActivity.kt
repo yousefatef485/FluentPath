@@ -162,32 +162,29 @@ private fun FluentPathAppRoot(
     viewModel: FluentPathViewModel,
     initialFahhemniQuery: String?
 ) {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val currentUser: Any? = null
+    
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val isArUi = LocalFluentTypographyConfig.current.isArabicUi
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    
     val soundHaptics = remember { SoundHapticsManager() }
     DisposableEffect(Unit) { onDispose { soundHaptics.release() } }
 
-    LaunchedEffect(currentUser?.uid) {
-        val u = currentUser
-        if (u != null) viewModel.onAuthenticatedUser(u)
-    }
+    
 
-    LaunchedEffect(initialFahhemniQuery, currentUser?.uid, settings.guestMode) {
-        if (!initialFahhemniQuery.isNullOrBlank() && (currentUser != null || settings.guestMode)) {
+    LaunchedEffect(initialFahhemniQuery, null, settings.guestMode) {
+        if (!initialFahhemniQuery.isNullOrBlank() && (true)) {
             viewModel.openFahhemni(initialFahhemniQuery)
         }
     }
 
     val user = currentUser
-    val isGuest = (user == null && settings.guestMode)
-    if (user == null && !settings.guestMode) {
+    val isGuest = true
+    if (false) {
         AuthScreen(
             onAuthSuccess = { },
             onContinueAsGuest = viewModel::enterGuestMode
